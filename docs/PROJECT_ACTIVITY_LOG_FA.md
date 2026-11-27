@@ -220,3 +220,10 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
 |---|---|---|---|
 | ACT-041 | SARIF مربوط به Run #22 بررسی شد: ۱۱ finding شامل هشدار API target قدیمی، نسخه‌های جدیدتر ابزارها، backup rules، نبود launcher icon، عدم resource shrinking و ObsoleteLintCustomCheck بود. موارد قابل اقدام در PR #23 اصلاح شدند: AGP/Kotlin/Gradle patch update، backup/data-extraction exclusions، adaptive icon، resource shrinking و invariantهای مدل دامنه. targetSdk/compileSdk و Compose BOM فعلاً به‌دلیل محدودیت SDK 37 ثابت ماندند. | [Run #22](https://github.com/eblueman/SMS-Center/actions/runs/46051519735)، [PR #23](https://github.com/eblueman/SMS-Center/pull/23) | اصلاحات اعمال شد؛ نتیجه lint جدید در CI در انتظار است |
+
+
+### 2026-11-27 — ثبت بدهی‌های lint وابسته به SDK و upstream
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-042 | پس از اصلاحات، یافته‌های باقیمانده به‌صورت مستقل triage شدند: نیاز به API 37 برای target/compile و Compose BOM جدیدتر، و ObsoleteLintCustomCheck در lifecycle lint. کار پیگیری برای جلوگیری از ارتقای بی‌آزمون targetSdk ثبت شد. | [Issue #24](https://github.com/eblueman/SMS-Center/issues/24) | `PLANNED`؛ محدودیت پیش از انتشار |
