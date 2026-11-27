@@ -144,3 +144,10 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
 |---|---|---|---|
 | ACT-025 | ثبت یافته رسمی سیاست Google Play: مجوزهای SMS فقط پس از ثبت فعال نقش Default SMS/Assistant درخواست شوند؛ با از دست رفتن Role، استفاده فوراً متوقف شود؛ نیازمندی‌های core functionality، Permission Declaration و privacy policy رعایت شوند. همچنین تغییر آتی 2027-01-27 درباره use case خاص `READ_CALL_LOG` مستند شد. | [Issue #4](https://github.com/eblueman/SMS-Center/issues/4)، [سیاست Google Play](https://support.google.com/googleplay/android-developer/answer/10208820)، [راهنمای Android](https://developer.android.com/guide/topics/permissions/default-handlers) | یافته مستند شد؛ تصمیم‌های معماری و آزمون‌های Role lifecycle باید در ADR/QA منعکس شوند |
+
+
+### 2026-11-27 — ثبت بنچمارک اولیه محصولات پیام‌رسانی
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-026 | ثبت مشاهدات مستندشده از Textra، Fossify Messages 1.10.2، Google Messages و Microsoft SMS Organizer در Issue #4؛ نسخه/تاریخ نامشخص از قابلیت مشاهده‌شده تفکیک شد و آزمون عملی به‌عنوان انجام‌شده ادعا نشد. | [Issue #4](https://github.com/eblueman/SMS-Center/issues/4) و منابع رسمی درج‌شده در آن | بنچمارک اولیه مستند؛ آزمون عملی رقبا و بررسی بازخورد کاربران باز است |
