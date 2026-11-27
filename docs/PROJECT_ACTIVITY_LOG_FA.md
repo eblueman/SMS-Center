@@ -168,3 +168,10 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
 |---|---|---|---|
 | ACT-031 | Run قبلی نشان داد رشته literal حاوی `\n` در مقدار `networkTimeout` نوشته شده و Wrapper نتوانست properties را parse کند. فایل با newline واقعی و هر property در خط مستقل اصلاح شد؛ اجرای مجدد روی commit `7240e4b1d55309031e76d5f076bc4cacd672447f` آغاز شد. | [Workflow Run](https://github.com/eblueman/SMS-Center/actions/runs/46050273493)، [PR #18](https://github.com/eblueman/SMS-Center/pull/18) | `IN_PROGRESS`؛ منتظر نتیجه Wrapper و CI |
+
+
+### 2026-11-27 — توسعه ماتریس QA بر اساس سیاست Role و سناریوهای شکست
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-032 | افزودن سناریوهای آزمون Role granted/denied/revoked، permission order، دستگاه فاقد telephony، Dual-SIM، Multipart failure/process death، scheduling recovery، حذف با read-back و دسترس‌پذیری RTL به ماتریس QA. | [Issue #6](https://github.com/eblueman/SMS-Center/issues/6)، [Issue #20](https://github.com/eblueman/SMS-Center/issues/20) | `PLANNED`؛ اجرا روی emulator/device هنوز انجام نشده |
