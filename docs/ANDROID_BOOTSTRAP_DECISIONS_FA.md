@@ -15,7 +15,7 @@
 | Android Gradle Plugin | 9.5.0 | نسخه ثابت؛ سازگار با Gradle 9.6.0 و JDK 17 طبق مستندات رسمی بررسی‌شده |
 | Gradle در CI | 9.6.0 | در CI به‌صورت ثابت نصب می‌شود؛ Gradle Wrapper هنوز باید اضافه شود |
 | Kotlin | 2.4.10 | نسخه ثابت مطابق نمونه پیکربندی مستند رسمی AGP |
-| Compose BOM | 2026.09.00 | نسخه stable ثبت‌شده در مستندات رسمی هنگام تدوین |
+| Compose BOM | 2026.06.01 | نسخه انتخاب‌شده برای سازگاری با compileSdk 36؛ در CI Run #11 resolve و build شده است |
 | Activity Compose | 1.13.0 | نسخه stable |
 | compileSdk | 36 | منطبق با دستگاه مرجع Android 16 |
 | targetSdk | 36 | baseline اولیه برای آزمون روی دستگاه مرجع؛ قبل از انتشار باید سیاست Play و رفتار نسخه جدیدتر بازبینی شود |
@@ -46,4 +46,4 @@
 
 ## وضعیت اجرا
 
-این ADR فقط پیکربندی پیشنهادی را ثبت می‌کند. Build محلی/CI هنوز اجرا نشده است. این سند به معنی تأیید build یا سازگاری دستگاه نیست.
+CI Run #11 روی commit `54491e58ee21ba4e625f359661de89e2a3faf531` با موفقیت taskهای `:app:assembleDebug`, `:app:testDebugUnitTest`, `:app:assembleDebugAndroidTest` و `:app:lintDebug` را اجرا کرد. این نتیجه، build و unit tests و lint و کامپایل تست‌های instrumentation را در runner تأیید می‌کند؛ آزمون instrumentation روی emulator/device اجرا نشده و نصب/رفتار روی دستگاه واقعی نیز تأیید نشده است. Gradle Wrapper همچنان باز است.
