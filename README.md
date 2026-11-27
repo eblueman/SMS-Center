@@ -48,9 +48,8 @@ gradle :app:lintDebug
 ## مستندات
 
 - `PROJECT_KNOWLEDGE_BASE_FA.md`: سند نیازمندی‌ها و چشم‌انداز محصول
-- `docs/ARCHITECTURE_BLUEPRINT_FA.md`: پیش‌نویس معماری
-- `docs/TEST_MATRIX_SAMSUNG_A73_ANDROID16_FA.md`: ماتریس آزمون دستگاه مرجع
 - `docs/ANDROID_BOOTSTRAP_DECISIONS_FA.md`: تصمیم‌های پایه ساخت
+- پیش‌نویس معماری و ماتریس آزمون دستگاه در PRهای مستقل #5 و #7 در حال بازبینی‌اند و پس از ادغام در این شاخه در دسترس خواهند بود.
 
 ## حریم خصوصی
 
