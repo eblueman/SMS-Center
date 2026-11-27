@@ -151,3 +151,13 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
 |---|---|---|---|
 | ACT-026 | ثبت مشاهدات مستندشده از Textra، Fossify Messages 1.10.2، Google Messages و Microsoft SMS Organizer در Issue #4؛ نسخه/تاریخ نامشخص از قابلیت مشاهده‌شده تفکیک شد و آزمون عملی به‌عنوان انجام‌شده ادعا نشد. | [Issue #4](https://github.com/eblueman/SMS-Center/issues/4) و منابع رسمی درج‌شده در آن | بنچمارک اولیه مستند؛ آزمون عملی رقبا و بررسی بازخورد کاربران باز است |
+
+
+### 2026-11-27 — اعتبارسنجی Gradle Wrapper و اصلاح gate امنیتی CI
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-027 | CI مبتنی بر Wrapper روی commit `31ae7a2ad0b8d42f772c26da5236bda753e8cf76` موفق شد؛ Gradle 9.6.0 اجرا شد و taskهای assembleDebug، testDebugUnitTest، assembleDebugAndroidTest و lintDebug با موفقیت خاتمه یافتند. لاگ نشان داد `testDebugUnitTest` با `NO-SOURCE` پایان یافته؛ بنابراین هنوز unit test واقعی وجود ندارد. | [Workflow Run](https://github.com/eblueman/SMS-Center/actions/runs/46049634125) | `TESTED` برای Wrapper و build؛ unit-test coverage واقعی وجود ندارد |
+| ACT-028 | افزودن gate بررسی SHA-256 فایل Wrapper JAR به CI؛ اولین پیاده‌سازی فرمان shell به‌علت escape نادرست newline شکست خورد و Gradle اجرا نشد. | [Workflow Run](https://github.com/eblueman/SMS-Center/actions/runs/46050125376) | شکست gate شناسایی و علت از لاگ مشخص شد |
+| ACT-029 | اصلاح فرمان checksum به ورودی ساده `echo` و افزودن timeout/retry مناسب برای دانلود Gradle؛ اجرای مجدد CI آغاز شد. همچنین تست Compose به API v2 مهاجرت داده شد تا هشدار deprecation رفع شود. | commit `b78b88f8624e7ca0cc169f34220f8cb5683820dc`، [PR #18](https://github.com/eblueman/SMS-Center/pull/18) | `IN_PROGRESS`؛ منتظر نتیجه Run جدید |
+| ACT-030 | ایجاد Issue مستقل برای افزودن JVM unit testهای معنادار و جلوگیری از تعبیر `NO-SOURCE` به‌عنوان پوشش تست. | [Issue #21](https://github.com/eblueman/SMS-Center/issues/21) | `PLANNED` |
