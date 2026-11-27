@@ -249,3 +249,10 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
 |---|---|---|---|
 | ACT-046 | PR #18 به‌عنوان مسیر bootstrap مستقل بسته شد؛ تغییرات آن در PR #23 که مستقیماً به main باز است ادغام منطقی شده‌اند تا یک مسیر بازبینی واحد باقی بماند. | [PR #18](https://github.com/eblueman/SMS-Center/pull/18)، [PR #23](https://github.com/eblueman/SMS-Center/pull/23) | PR #18 بسته / superseded؛ PR #23 باز و Draft |
+
+
+### 2026-11-27 — تشخیص علت شکست Emulator CI و اصلاح fallback شتاب‌دهی CPU
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-047 | لاگ Run #28 بررسی شد. علت واقعی timeout این بود که action شتاب‌دهی سخت‌افزاری را غیرفعال کرده بود، اما Android Emulator بدون accelerator و بدون فعال‌سازی صریح TCG متوقف می‌شد: `Software CPU emulation (-accel off) is not supported`. در workflow متغیر `ANDROID_I_WANT_MY_TCG=yes` به step اجرای emulator اضافه شد تا fallback نرم‌افزاری مجاز شود؛ این تغییر صرفاً اصلاح پیکربندی است و هنوز موفقیت بوت یا اجرای instrumentation را ثابت نمی‌کند. | [Run #28](https://github.com/eblueman/SMS-Center/actions/runs/46055338091)، commit `5cfd1b4317d9e309c75c9278df6ef02c386e64fc` در [PR #23](https://github.com/eblueman/SMS-Center/pull/23) | `IN_PROGRESS`; منتظر CI جدید و شواهد اجرای connected tests |
