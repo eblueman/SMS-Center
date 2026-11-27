@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.eblueman.smscenter"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.eblueman.smscenter"
