@@ -96,6 +96,15 @@ FilterDecision باید ruleId، نتیجه، دلیل قابل نمایش، ن�
 - در دستگاه فاقد FEATURE_TELEPHONY_MESSAGING، قابلیت ارسال غیرفعال و علت توضیح داده شود.
 - مجوزها حداقلی و Just-in-time باشند؛ هیچ permission صرفاً برای احتمال استفاده آینده افزوده نشود.
 
+- ترتیب قطعی: ابتدا eligibility و درخواست ثبت `ROLE_SMS`؛ فقط پس از فعال‌شدن Role، درخواست مجوزهای SMS لازم و متناسب با قابلیت اصلی.
+- اگر Role از دست رفت یا اپ دیگر default handler نبود، دسترسی به داده و عملیات SMS باید فوراً متوقف شود؛ state machine مجوز/Role باید این وضعیت را به همه adapterها منتقل کند.
+- Manifest فاقد permissionهای SMS تا زمانی باقی بماند که جریان کامل role، disclosure، privacy policy و نیازمندی core functionality آماده و بازبینی شده باشد؛ placeholder permission ممنوع است.
+- برای انتشار Google Play، Permission Declaration و توضیح روشن قابلیت اصلی در listing لازم است؛ استفاده از داده SMS برای تبلیغات، analytics نامرتبط یا انتقال ثانویه ممنوع است.
+- استثناهای Play مانند anti-smishing و backup/restore فقط پس از تأیید موردی Play قابل اتکا هستند؛ معماری پایه نباید بر استثنا فرض شود.
+- تست‌های Role granted/denied/revoked، تغییر default handler از Settings، لغو مجوز، process restart و توقف فوری adapterها باید معیار پذیرش باشند.
+- Snapshot سیاست 2026-11-27: Google Play گروه مجوزهای SMS را به default SMS/Assistant handler محدود می‌کند؛ تغییر مؤثر 2027-01-27 درباره use case تأیید حساب از طریق `READ_CALL_LOG` است و مستقیماً به قابلیت اصلی SMS-Center مربوط نیست، اما بازبینی سیاست پیش از انتشار الزامی است.
+
+
 ## 7. زمان‌بندی و بازیابی
 - WorkManager برای کارهای قابل‌تعویق، پایدار و قابل retry؛ نه تضمین زمان دقیق ارسال.
 - AlarmManager فقط برای زمان‌بندی دقیق کاربرمحور، پس از بررسی مجوز exact alarm و سیاست جاری Play.
@@ -133,9 +142,9 @@ FilterDecision باید ruleId، نتیجه، دلیل قابل نمایش، ن�
 | دریافت SMS/MMS تحویلی | مسیر SMS_DELIVER و WAP_PUSH_DELIVER برای default SMS app تعریف شده | تأییدشده در مستند رسمی |
 | Multipart | SmsManager دارای divideMessage و sendMultipartTextMessage است | تأییدشده در API reference |
 | چندسیم‌کارته | API createForSubscriptionId برای Subscription مشخص وجود دارد؛ default مبهم می‌تواند خطر انتخاب SIM نادرست داشته باشد | تأییدشده در API reference |
-| Google Play SMS permissions | مجوزهای SMS حساس‌اند؛ برنامه باید default SMS/Assistant handler باشد و فقط برای core functionality استفاده کند، مشروط به بررسی Play | تأییدشده در policy جاری |
+| Google Play SMS permissions | فقط پس از ثبت فعال Default SMS/Assistant؛ توقف فوری دسترسی پس از از دست‌دادن Role؛ نیازمند Permission Declaration و core functionality مجاز | مستندشده در policy رسمی 2026-11-27 |
 | زمان‌بندی دقیق | exact alarm نیازمند مجوز/دسترسی مناسب و مصرف باتری بیشتر است؛ کارهای قابل‌تعویق به WorkManager واگذار شوند | تأییدشده در مستند رسمی |
-| رفتار نسخه فعلی رقبا | هنوز نسخه‌محور بررسی نشده | نیازمند بررسی |
+| بنچمارک اولیه رقبا | Textra، Fossify 1.10.2، Google Messages و SMS Organizer در Issue #4 با تفکیک نسخه/منبع ثبت شدند؛ آزمون عملی هنوز انجام نشده | مستندشده در listingها و راهنماهای رسمی |
 
 ## 12. منابع رسمی اولیه
 - Android Telephony: https://developer.android.com/reference/android/provider/Telephony
