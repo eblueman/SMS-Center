@@ -108,3 +108,10 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
 |---|---|---|---|
 | ACT-019 | افزودن بخش «تداوم اجرای کار و مدیریت انتظار» به دستورالعمل حاکم پروژه: انتظار حداقل یک دقیقه‌ای پیش از بازبینی مجدد عملیات در حال اجرا، پیگیری تا نتیجه نهایی یا مانع واقعی، تحلیل علت شکست و مسیر جایگزین، منع retry کورکورانه، و ارجاع به مالک محصول فقط در موارد نیازمند تصمیم/مجوز همراه با گزینه‌ها و پیشنهاد کارشناسی. | [Issue #2 — اصول حاکم پروژه](https://github.com/eblueman/SMS-Center/issues/2) | دستورالعمل حاکم به‌روزرسانی شد؛ ثبت تغییر در دفتر فعالیت در همین PR |
+
+
+### 2026-11-27 — نخستین اجرای موفق زنجیره CI یکپارچه
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-020 | اجرای Android CI روی PR #18 و commit `54491e58ee21ba4e625f359661de89e2a3faf531` با نتیجه `success`. همه مراحل setup JDK/Gradle/Android SDK و نصب Platform 36/Build Tools 36.0.0 موفق بودند؛ فرمان Gradle شامل `:app:assembleDebug`، `:app:testDebugUnitTest`، `:app:assembleDebugAndroidTest` و `:app:lintDebug` با موفقیت خاتمه یافت. | [Android CI Run #11](https://github.com/eblueman/SMS-Center/actions/runs/46048356922)، [PR #18](https://github.com/eblueman/SMS-Center/pull/18) | `TESTED` برای build، unit tests، lint و کامپایل تست‌های Android؛ اجرای instrumentation روی emulator/device و آزمون دستگاه واقعی هنوز انجام نشده است |
