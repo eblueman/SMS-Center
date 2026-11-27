@@ -77,3 +77,10 @@
 |---|---|---|---|
 | ACT-012 | بررسی Workflow Runهای PR #9؛ چهار اجرا مشاهده شد و آخرین اجرا شکست خورد. در Run #4 اکشن راه‌اندازی Android SDK به‌علت درخواست بسته منسوخ `tools` متوقف شد؛ مرحله Gradle اجرا نشد. | [Workflow Run #4](https://github.com/eblueman/SMS-Center/actions/runs/46045905045) | مانع شناسایی شد؛ Build هنوز ارزیابی نشده |
 | ACT-013 | اصلاح ورودی setup-android برای نصب `platform-tools` بدون بسته قدیمی `tools` | [PR #15](https://github.com/eblueman/SMS-Center/pull/15)، commit `6a7125ed8e3d9e535646f4e6460bef5c0861ac2d` | PR باز و Draft؛ منتظر CI |
+
+
+### 2026-11-27 — نتیجه میانی اصلاح CI
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-014 | اجرای CI مربوط به PR #15 با موفقیت از مراحل Set up Android SDK و نصب Android SDK Platform 36 / Build Tools 36.0.0 عبور کرد؛ مرحله Verify Android project هنگام آخرین مشاهده همچنان در حال اجرا بود. | [Workflow Run](https://github.com/eblueman/SMS-Center/actions/runs/46046922097) | راه‌اندازی SDK موفق؛ نتیجه Build و آزمون‌ها نامشخص / در حال اجرا |
