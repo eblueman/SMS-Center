@@ -29,16 +29,21 @@
 | فیلد | مقدار فعلی | روش ثبت |
 |---|---|---|
 | نام دستگاه | Samsung Galaxy A73 5G (اعلام‌شده) | تأیید در Settings |
-| کد مدل دقیق (مانند خانواده SM-A736*) | ثبت نشده | About phone؛ مقدار کامل |
+| کد مدل دقیق | SM-A736B/DS (طبق تصویر) | About phone |
 | Android | 16 / API 36 (اعلام‌شده) | About phone و ابزار تشخیصی |
 | نسخه One UI | 8 (اعلام‌شده) | About phone |
-| Build number | ثبت نشده | Software information |
+| Build number | BP2A.250605.031.A3.A736BXXSCGZF1 | Software information |
 | Build fingerprint | ثبت نشده | فقط در گزارش داخلی آزمون |
-| تاریخ وصله امنیتی | ثبت نشده | Software information |
+| Android security patch level | 5 June 2026 | Software information |
+| Google Play system update | 1 September 2026 | Software information |
+| Baseband version | A736BXXSCGZF1 | Software information |
+| Kernel version | 5.4.289-qgki-32200428-abA736BXXSCGZF1 (#1 Wed Jun 17 18:40:33 KST 2026) | Software information |
+| Service provider software version | SAOMC_SM-A736B_OJM_KSA_16_0002؛ CSC نمایش‌داده‌شده: KSA/KSA,KSA/XSG/KSA | Software information |
+| تاریخ وصله امنیتی | 5 June 2026 (همان Android security patch level) | Software information |
 | نسخه برنامه و commit | هنوز وجود ندارد | پس از ایجاد build |
 | نوع نصب | ثبت نشده | debug / release candidate |
-| SIMها | ثبت نشده | SIM آزمایشی با نام مستعار |
-| اپراتور و وضعیت شبکه | ثبت نشده | نام مستعار اپراتور/کشور؛ بدون شماره |
+| SIMها | دو سیم‌کارت؛ SIM 1 روی IR-MCI و SIM 2 روی Irancell (طبق تصویر؛ وضعیت لحظه‌ای) | ثبت با نام مستعار؛ شماره‌ها ذخیره نشوند |
+| اپراتور و وضعیت شبکه | IR-MCI و Irancell (طبق تصویر) | نام مستعار اپراتور/کشور؛ بدون شماره |
 | تاریخ و منطقه زمانی آزمون | هنگام اجرا ثبت شود | گزارش اجرا |
 
 اطلاعات بالا باید در هر گزارش اجرای دستگاهی ثبت شوند. Build fingerprint و اطلاعات شبکه نباید در گزارش عمومیِ بدون ضرورت منتشر شوند.
@@ -232,8 +237,10 @@
 
 ## 9. محدودیت‌ها و موارد باز
 
-- دستگاه و نسخه سیستم‌عامل بر اساس اطلاعات اعلام‌شده کاربر ثبت شده‌اند؛ هنوز با گزارش دستگاه مستقل تأیید نشده‌اند.
-- مدل دقیق، build fingerprint، وصله امنیتی و پیکربندی SIM تکمیل نشده‌اند.
+- مشخصات مدل، نسخه سیستم‌عامل، One UI، build، baseband، kernel، وصله امنیتی، Google Play system update و نام اپراتورهای نمایش‌داده‌شده از تصاویر ارسالی کاربر استخراج شده‌اند؛ این اطلاعات فقط snapshot زمان تهیه تصویر هستند.
+- Build fingerprint کامل در تصاویر دیده نمی‌شود و ثبت نشده است.
+- شماره‌های تلفن، IMEI و Serial Number عمداً در این سند ذخیره نشده‌اند؛ این شناسه‌ها داده حساس‌اند و نباید در Issue، PR، لاگ یا گزارش عمومی درج شوند.
+- جزئیات شبکه و SIM ممکن است با تغییر وضعیت دستگاه عوض شوند؛ پیش از هر Test Run دوباره بررسی شوند.
 - رفتار شبکه، اپراتور، پشتیبانی delivery report و محدودیت‌های OEM فقط با آزمون واقعی قابل تأیید هستند.
 - این سند جایگزین بررسی مستندات رسمی Android، سیاست Google Play یا بنچمارک نسخه‌محور رقبا نیست.
 - تا زمانی که کد برنامه و build قابل نصب وجود نداشته باشد، آزمون‌های اجرایی برنامه در وضعیت BLOCKED/NOT RUN باقی می‌مانند.
@@ -243,3 +250,4 @@
 | نسخه | تاریخ | تغییر |
 |---|---|---|
 | 0.1.0 | 2026-11-27 | ایجاد ماتریس اولیه دستگاه مرجع؛ همه سناریوها PLANNED / NOT RUN |
+| 0.2.0 | 2026-11-27 | تکمیل مشخصات قابل مشاهده دستگاه از تصاویر کاربر؛ حذف نکردن هیچ شناسه حساس زیرا از ابتدا ذخیره نشده بود |
