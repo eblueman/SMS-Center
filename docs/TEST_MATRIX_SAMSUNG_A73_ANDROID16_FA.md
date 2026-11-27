@@ -33,7 +33,7 @@
 | Android | 16 / API 36 (اعلام‌شده) | About phone و ابزار تشخیصی |
 | نسخه One UI | 8 (اعلام‌شده) | About phone |
 | Build number | BP2A.250605.031.A3.A736BXXSCGZF1 | Software information |
-| Build fingerprint | ثبت نشده | فقط در گزارش داخلی آزمون |
+| Build fingerprint | `samsung/a73xqxx/a73xq:16/BP2A.250605.031.A3/A736BXXSCGZF1:user/release-keys` | خروجی `getprop ro.build.fingerprint` ارسالی کاربر |
 | Android security patch level | 5 June 2026 | Software information |
 | Google Play system update | 1 September 2026 | Software information |
 | Baseband version | A736BXXSCGZF1 | Software information |
@@ -251,3 +251,4 @@
 |---|---|---|
 | 0.1.0 | 2026-11-27 | ایجاد ماتریس اولیه دستگاه مرجع؛ همه سناریوها PLANNED / NOT RUN |
 | 0.2.0 | 2026-11-27 | تکمیل مشخصات قابل مشاهده دستگاه از تصاویر کاربر؛ حذف نکردن هیچ شناسه حساس زیرا از ابتدا ذخیره نشده بود |
+| 0.3.0 | 2026-11-27 | ثبت Build fingerprint کامل بر اساس خروجی getprop ارسالی کاربر |
