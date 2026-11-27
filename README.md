@@ -35,7 +35,7 @@ Gradle Wrapper رسمی در مخزن قرار گرفته و توزیع Gradle �
 
 `app/build/outputs/apk/debug/app-debug.apk`
 
-CI در Run #19 با موفقیت Gradle Wrapper 9.6.0، بررسی SHA-256 فایل Wrapper JAR، assembleDebug، assembleDebugAndroidTest و lintDebug را اجرا کرده است. task مربوط به `testDebugUnitTest` با وضعیت `NO-SOURCE` پایان یافت؛ بنابراین هنوز JVM unit test واقعی وجود ندارد. تست UI فقط کامپایل شده و اجرای آن روی emulator در Issue #20 پیگیری می‌شود. APK روی runner ساخته شده، اما هنوز artifact قابل دانلود منتشر نشده و نصب روی دستگاه واقعی انجام نشده است.
+CI در Run #22 با موفقیت Gradle Wrapper 9.6.0، بررسی SHA-256 فایل Wrapper JAR، assembleDebug، assembleRelease، assembleDebugAndroidTest، lintDebug و lintRelease را اجرا کرده است. task مربوط به `testDebugUnitTest` با وضعیت `NO-SOURCE` پایان یافت؛ بنابراین هنوز JVM unit test واقعی وجود ندارد. تست UI فقط کامپایل شده و اجرای آن روی emulator در Issue #20 پیگیری می‌شود. APK دیباگ و release unsigned به‌همراه گزارش‌های lint به‌صورت artifact با retention برابر ۱۴ روز ذخیره شده‌اند؛ نصب روی دستگاه واقعی انجام نشده است.
 
 ## ساختار فعلی
 
