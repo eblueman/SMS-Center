@@ -242,3 +242,10 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
 |---|---|---|---|
 | ACT-045 | workflow به اجرای تست UI روی emulator API 36 با action نسخه v2.37.0 و commit pin شده منتقل شد؛ task connectedDebugAndroidTest و ذخیره گزارش‌های XML/HTML اضافه شدند. | [Issue #20](https://github.com/eblueman/SMS-Center/issues/20)، [PR #23](https://github.com/eblueman/SMS-Center/pull/23)، [Workflow Run](https://github.com/eblueman/SMS-Center/actions/runs/46055338091) | `IN_PROGRESS`؛ منتظر بوت emulator و اجرای تست |
+
+
+### 2026-11-27 — یکپارچه‌سازی مسیر bootstrap و domain
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-046 | PR #18 به‌عنوان مسیر bootstrap مستقل بسته شد؛ تغییرات آن در PR #23 که مستقیماً به main باز است ادغام منطقی شده‌اند تا یک مسیر بازبینی واحد باقی بماند. | [PR #18](https://github.com/eblueman/SMS-Center/pull/18)، [PR #23](https://github.com/eblueman/SMS-Center/pull/23) | PR #18 بسته / superseded؛ PR #23 باز و Draft |
