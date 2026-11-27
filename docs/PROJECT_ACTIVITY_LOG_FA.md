@@ -227,3 +227,11 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
 |---|---|---|---|
 | ACT-042 | پس از اصلاحات، یافته‌های باقیمانده به‌صورت مستقل triage شدند: نیاز به API 37 برای target/compile و Compose BOM جدیدتر، و ObsoleteLintCustomCheck در lifecycle lint. کار پیگیری برای جلوگیری از ارتقای بی‌آزمون targetSdk ثبت شد. | [Issue #24](https://github.com/eblueman/SMS-Center/issues/24) | `PLANNED`؛ محدودیت پیش از انتشار |
+
+
+### 2026-11-27 — موفقیت ماژول دامنه Multipart و رفع بخش عمده lint
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-043 | CI Run #26 روی commit `d7763fb427698d5bb6d79866b14361d9ce6bda0c` موفق شد: Gradle Wrapper 9.9.3، AGP 9.5.3، Kotlin 2.4.21، checksum Wrapper، debug/release assemble و lint، کامپایل AndroidTest و ۱۰ تست JVM در `:core:domain:test`. artifactهای APK و گزارش‌های lint/test بارگذاری شدند. | [Workflow Run #26](https://github.com/eblueman/SMS-Center/actions/runs/46054039005)، [PR #23](https://github.com/eblueman/SMS-Center/pull/23)، artifact ID `15226695299` | `TESTED` برای domain state machine و build؛ پذیرش نهایی پس از بازبینی/ادغام |
+| ACT-044 | SARIF جدید به ۴ finding کاهش یافت: هشدار upstream در androidx.lifecycle.lint و سه مورد وابسته به SDK/Compose BOM. دو هشدار icon و یک هشدار qualifier و همچنین backup/resource shrinking رفع شدند. | [Issue #24](https://github.com/eblueman/SMS-Center/issues/24)، [PR #23](https://github.com/eblueman/SMS-Center/pull/23) | موارد باقی‌مانده مستند و برای قبل از انتشار پیگیری شدند |
