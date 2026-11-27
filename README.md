@@ -15,7 +15,7 @@
 - Android SDK Platform 36 و Build Tools 36.0.0
 - Android Gradle Plugin 9.5.0
 - Kotlin 2.4.10
-- Jetpack Compose BOM 2026.09.00
+- Jetpack Compose BOM 2026.06.01
 
 **محدودیت فعلی:** Gradle Wrapper رسمی (اسکریپت‌ها و wrapper JAR) هنوز به مخزن افزوده نشده است. CI از Gradle 9.6.0 نصب‌شده در runner استفاده می‌کند؛ برای ساخت محلی نیز Gradle 9.6.0 باید نصب باشد. اضافه‌کردن Wrapper با checksum معتبر، کار باز است.
 
@@ -35,7 +35,7 @@ gradle :app:lintDebug
 
 `app/build/outputs/apk/debug/app-debug.apk`
 
-این مسیر فعلاً مسیر خروجی مورد انتظار Gradle است؛ تا اجرای build موفق، APK تأییدشده‌ای وجود ندارد.
+CI در Run #11 با موفقیت taskهای assembleDebug، testDebugUnitTest، assembleDebugAndroidTest و lintDebug را اجرا کرده است. APK روی runner ساخته شده، اما artifact آن در این Run منتشر/ذخیره نشده و نصب روی دستگاه واقعی هنوز انجام نشده است.
 
 ## ساختار فعلی
 
