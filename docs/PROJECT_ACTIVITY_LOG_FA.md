@@ -130,3 +130,10 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
 |---|---|---|---|
 | ACT-023 | افزودن اسکریپت‌های رسمی Gradle 9.6.0، فایل Wrapper JAR از مخزن رسمی Gradle و `gradle-wrapper.properties` با checksum توزیع رسمی؛ CI و README به `./gradlew` منتقل شدند. SHA-256 فایل Wrapper JAR به‌صورت مستقل محاسبه و با مرجع رسمی تطبیق داده شد. | commit `6db94fc3ce629c6a48b40100f39ca484460949cd` و تغییرات بعدی در [PR #18](https://github.com/eblueman/SMS-Center/pull/18)؛ مرجع checksum: https://gradle.org/release-checksums/ | فایل‌ها و checksum بررسی شدند؛ اجرای CI مبتنی بر Wrapper در حال اعتبارسنجی است |
+
+
+### 2026-11-27 — برنامه‌ریزی اجرای واقعی تست‌های instrumentation
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-024 | ایجاد کار مستقل برای اجرای تست‌های Android instrumentation/UI روی emulator API 36؛ تفکیک صریح کامپایل تست از اجرای واقعی آن و الزام به گزارش تست بدون داده حساس. | [Issue #20](https://github.com/eblueman/SMS-Center/issues/20) | `PLANNED` |
