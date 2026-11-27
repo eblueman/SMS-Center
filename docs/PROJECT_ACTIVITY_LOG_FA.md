@@ -123,3 +123,10 @@
 |---|---|---|---|
 | ACT-021 | تکمیل ممیزی مرحله صفر: ساختار پروژه و پیکربندی Android بررسی شد؛ موارد دارای شواهد در Issue #1 علامت‌گذاری شدند. قابلیت‌های SMS/MMS هنوز وجود ندارند و Wrapper رسمی همچنان یک بدهی فنی باز است. | [Issue #1](https://github.com/eblueman/SMS-Center/issues/1)، [PR #18](https://github.com/eblueman/SMS-Center/pull/18) | ممیزی اولیه تکمیل؛ Wrapper و آزمون دستگاه واقعی باز |
 | ACT-022 | ایجاد کار مستقل برای افزودن Gradle Wrapper رسمی با checksum معتبر، تغییر CI به `./gradlew` و حذف نیاز به نصب سراسری Gradle در توسعه محلی. | [Issue #19](https://github.com/eblueman/SMS-Center/issues/19) | `PLANNED` |
+
+
+### 2026-11-27 — افزودن Gradle Wrapper رسمی با اعتبارسنجی checksum
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-023 | افزودن اسکریپت‌های رسمی Gradle 9.6.0، فایل Wrapper JAR از مخزن رسمی Gradle و `gradle-wrapper.properties` با checksum توزیع رسمی؛ CI و README به `./gradlew` منتقل شدند. SHA-256 فایل Wrapper JAR به‌صورت مستقل محاسبه و با مرجع رسمی تطبیق داده شد. | commit `6db94fc3ce629c6a48b40100f39ca484460949cd` و تغییرات بعدی در [PR #18](https://github.com/eblueman/SMS-Center/pull/18)؛ مرجع checksum: https://gradle.org/release-checksums/ | فایل‌ها و checksum بررسی شدند؛ اجرای CI مبتنی بر Wrapper در حال اعتبارسنجی است |
