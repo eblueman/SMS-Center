@@ -175,3 +175,11 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
 |---|---|---|---|
 | ACT-032 | افزودن سناریوهای آزمون Role granted/denied/revoked، permission order، دستگاه فاقد telephony، Dual-SIM، Multipart failure/process death، scheduling recovery، حذف با read-back و دسترس‌پذیری RTL به ماتریس QA. | [Issue #6](https://github.com/eblueman/SMS-Center/issues/6)، [Issue #20](https://github.com/eblueman/SMS-Center/issues/20) | `PLANNED`؛ اجرا روی emulator/device هنوز انجام نشده |
+
+
+### 2026-11-27 — موفقیت CI مبتنی بر Wrapper و یکپارچه‌سازی PRها
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-033 | اجرای CI روی commit `7240e4b1d55309031e76d5f076bc4cacd672447f` موفق شد. gate بررسی SHA-256 Wrapper JAR، اجرای Gradle 9.6.0 از طریق Wrapper، assembleDebug، assembleDebugAndroidTest و lintDebug موفق بودند؛ `testDebugUnitTest` همچنان `NO-SOURCE` است. تست UI با API جدید Compose v2 کامپایل شد و هشدار deprecation قبلی برطرف شد. | [Android CI Run](https://github.com/eblueman/SMS-Center/actions/runs/46050273493)، [PR #18](https://github.com/eblueman/SMS-Center/pull/18) | `TESTED` برای Wrapper checksum، build، lint و کامپایل instrumentation؛ unit test واقعی و اجرای instrumentation هنوز انجام نشده‌اند |
+| ACT-034 | PRهای #9، #15 و #17 به‌عنوان شاخه‌های تکراری/پله‌ای بسته شدند؛ تغییرات آن‌ها در PR یکپارچه #18 نگهداری می‌شوند تا مسیر بازبینی به یک PR مستقیم به main محدود شود. | [PR #9](https://github.com/eblueman/SMS-Center/pull/9)، [PR #15](https://github.com/eblueman/SMS-Center/pull/15)، [PR #17](https://github.com/eblueman/SMS-Center/pull/17)، [PR #18](https://github.com/eblueman/SMS-Center/pull/18) | PRهای قدیمی superseded و بسته؛ PR #18 باز و Draft |
