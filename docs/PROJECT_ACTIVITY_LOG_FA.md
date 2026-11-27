@@ -115,3 +115,11 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
 |---|---|---|---|
 | ACT-020 | اجرای Android CI روی PR #18 و commit `54491e58ee21ba4e625f359661de89e2a3faf531` با نتیجه `success`. همه مراحل setup JDK/Gradle/Android SDK و نصب Platform 36/Build Tools 36.0.0 موفق بودند؛ فرمان Gradle شامل `:app:assembleDebug`، `:app:testDebugUnitTest`، `:app:assembleDebugAndroidTest` و `:app:lintDebug` با موفقیت خاتمه یافت. | [Android CI Run #11](https://github.com/eblueman/SMS-Center/actions/runs/46048356922)، [PR #18](https://github.com/eblueman/SMS-Center/pull/18) | `TESTED` برای build، unit tests، lint و کامپایل تست‌های Android؛ اجرای instrumentation روی emulator/device و آزمون دستگاه واقعی هنوز انجام نشده است |
+
+
+### 2026-11-27 — تثبیت وضعیت CI و پیگیری قابلیت بازتولید Build
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-021 | تکمیل ممیزی مرحله صفر: ساختار پروژه و پیکربندی Android بررسی شد؛ موارد دارای شواهد در Issue #1 علامت‌گذاری شدند. قابلیت‌های SMS/MMS هنوز وجود ندارند و Wrapper رسمی همچنان یک بدهی فنی باز است. | [Issue #1](https://github.com/eblueman/SMS-Center/issues/1)، [PR #18](https://github.com/eblueman/SMS-Center/pull/18) | ممیزی اولیه تکمیل؛ Wrapper و آزمون دستگاه واقعی باز |
+| ACT-022 | ایجاد کار مستقل برای افزودن Gradle Wrapper رسمی با checksum معتبر، تغییر CI به `./gradlew` و حذف نیاز به نصب سراسری Gradle در توسعه محلی. | [Issue #19](https://github.com/eblueman/SMS-Center/issues/19) | `PLANNED` |
