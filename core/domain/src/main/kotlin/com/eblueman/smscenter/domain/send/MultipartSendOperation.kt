@@ -42,6 +42,31 @@ data class MultipartSendOperation(
         require(parts.map { it.index } == parts.indices.toList()) {
             "Part indexes must be contiguous and zero-based."
         }
+        val allPending = parts.all { it.status == SmsPartStatus.PENDING }
+        val allSent = parts.all { it.status == SmsPartStatus.SENT_TO_NETWORK }
+        val allFailed = parts.all { it.status == SmsPartStatus.FAILED }
+        val hasPending = parts.any { it.status == SmsPartStatus.PENDING }
+        val hasSent = parts.any { it.status == SmsPartStatus.SENT_TO_NETWORK }
+        val hasFailed = parts.any { it.status == SmsPartStatus.FAILED }
+        when (status) {
+            MultipartSendStatus.DRAFT,
+            MultipartSendStatus.QUEUED,
+            MultipartSendStatus.CANCELLED -> require(allPending) {
+                "Draft, queued and cancelled operations must have only pending parts."
+            }
+            MultipartSendStatus.DISPATCHING -> require(hasPending) {
+                "Dispatching operations must have at least one pending part."
+            }
+            MultipartSendStatus.SENT_TO_NETWORK -> require(allSent) {
+                "Sent-to-network operations must have all parts sent."
+            }
+            MultipartSendStatus.PARTIALLY_SENT -> require(!hasPending && hasSent && hasFailed) {
+                "Partially sent operations must contain both sent and failed parts, with none pending."
+            }
+            MultipartSendStatus.FAILED -> require(allFailed) {
+                "Failed operations must have all parts failed."
+            }
+        }
     }
 
     val partCount: Int

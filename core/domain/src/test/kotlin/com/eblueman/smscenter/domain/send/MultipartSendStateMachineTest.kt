@@ -90,6 +90,26 @@ class MultipartSendStateMachineTest {
         )
     }
 
+
+    @Test
+    fun inconsistentTerminalStateCannotBeConstructed() {
+        val parts = listOf(
+            SmsPartResult(index = 0, status = SmsPartStatus.SENT_TO_NETWORK),
+            SmsPartResult(index = 1, status = SmsPartStatus.PENDING)
+        )
+        try {
+            MultipartSendOperation(
+                operationId = "op-invalid",
+                subscriptionId = 1,
+                status = MultipartSendStatus.SENT_TO_NETWORK,
+                parts = parts
+            )
+            throw AssertionError("Expected invalid operation state to be rejected.")
+        } catch (_: IllegalArgumentException) {
+            // Expected: terminal aggregate state must agree with every part.
+        }
+    }
+
     private fun operation() = MultipartSendOperation.create("op-test", subscriptionId = 1, partCount = 2)
 
     private fun dispatchingOperation(): MultipartSendOperation {

@@ -11,10 +11,10 @@
 ## ابزارهای ساخت
 
 - JDK 17
-- Gradle Wrapper 9.6.0 (با checksum رسمی)
+- Gradle Wrapper 9.6.1 (با checksum رسمی)
 - Android SDK Platform 36 و Build Tools 36.0.0
-- Android Gradle Plugin 9.5.0
-- Kotlin 2.4.10
+- Android Gradle Plugin 9.5.3
+- Kotlin 2.4.21
 - Jetpack Compose BOM 2026.06.01
 
 Gradle Wrapper رسمی در مخزن قرار گرفته و توزیع Gradle با `distributionSha256Sum` قفل شده است. برای ساخت محلی، نصب سراسری Gradle لازم نیست؛ JDK 17 و Android SDK کافی است.
