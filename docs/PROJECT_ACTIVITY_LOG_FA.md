@@ -206,3 +206,10 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
 |---|---|---|---|
 | ACT-039 | Run #22 با اکشن‌های Node 24 موفق شد: checksum Wrapper JAR، assembleDebug، assembleRelease، assembleDebugAndroidTest، lintDebug و lintRelease. Artifact شامل APK دیباگ، APK unsigned ریلیز و گزارش‌های lint با retention تا 2026-12-11 ذخیره شد. هشدار deprecation مربوط به Node 20 در لاگ جدید مشاهده نشد. | [Workflow Run #22](https://github.com/eblueman/SMS-Center/actions/runs/46051519735)، artifact ID `15224647798` | `TESTED` برای buildهای debug/release، lint و artifact؛ unit tests هنوز `NO-SOURCE` و instrumentation فقط compile شده است |
+
+
+### 2026-11-27 — آغاز ماژول دامنه Multipart SMS و تست‌های JVM
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-040 | ایجاد ماژول pure Kotlin به نام `:core:domain`، مدل operation و وضعیت مستقل هر part، ماشین حالت dispatch، رد callback تکراری/نامعتبر، قرارداد subscriptionId حل‌شده و ۹ تست JVM؛ ADR-0005 نیز افزوده شد. | [Issue #22](https://github.com/eblueman/SMS-Center/issues/22)، [PR #23](https://github.com/eblueman/SMS-Center/pull/23) | `IN_PROGRESS`؛ منتظر CI برای build و اجرای واقعی تست‌های JVM |
