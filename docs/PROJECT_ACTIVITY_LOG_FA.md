@@ -183,3 +183,11 @@
 |---|---|---|---|
 | ACT-033 | اجرای CI روی commit `7240e4b1d55309031e76d5f076bc4cacd672447f` موفق شد. gate بررسی SHA-256 Wrapper JAR، اجرای Gradle 9.6.0 از طریق Wrapper، assembleDebug، assembleDebugAndroidTest و lintDebug موفق بودند؛ `testDebugUnitTest` همچنان `NO-SOURCE` است. تست UI با API جدید Compose v2 کامپایل شد و هشدار deprecation قبلی برطرف شد. | [Android CI Run](https://github.com/eblueman/SMS-Center/actions/runs/46050273493)، [PR #18](https://github.com/eblueman/SMS-Center/pull/18) | `TESTED` برای Wrapper checksum، build، lint و کامپایل instrumentation؛ unit test واقعی و اجرای instrumentation هنوز انجام نشده‌اند |
 | ACT-034 | PRهای #9، #15 و #17 به‌عنوان شاخه‌های تکراری/پله‌ای بسته شدند؛ تغییرات آن‌ها در PR یکپارچه #18 نگهداری می‌شوند تا مسیر بازبینی به یک PR مستقیم به main محدود شود. | [PR #9](https://github.com/eblueman/SMS-Center/pull/9)، [PR #15](https://github.com/eblueman/SMS-Center/pull/15)، [PR #17](https://github.com/eblueman/SMS-Center/pull/17)، [PR #18](https://github.com/eblueman/SMS-Center/pull/18) | PRهای قدیمی superseded و بسته؛ PR #18 باز و Draft |
+
+
+### 2026-11-27 — اصلاح شواهد مستندات و افزودن artifactهای قابل ردیابی
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-035 | اصلاح README و ADR برای حذف ادعای نادرست unit-test coverage؛ صریحاً ثبت شد که `testDebugUnitTest` در CI فعلی `NO-SOURCE` است و تست instrumentation فقط کامپایل شده است. نسخه Compose BOM نیز به 2026.06.01 اصلاح شد. | [PR #18](https://github.com/eblueman/SMS-Center/pull/18)، commitهای `55d3db52e0fd4d681f8d2aeaac0977499ba89d5e` و `55fda44f4d3ce4235fd8e38bcb8bbbbdffb13b17` | مستندات هم‌تراز با شواهد CI |
+| ACT-036 | افزودن مرحله upload برای APK دیباگ و گزارش‌های HTML/SARIF lint با retention برابر ۱۴ روز؛ اجرای CI برای اعتبارسنجی artifactها آغاز شد. | commit `d9d6b97c56c9687343cd9f15390b68a49af40950`، [PR #18](https://github.com/eblueman/SMS-Center/pull/18) | `IN_PROGRESS`؛ منتظر بررسی وجود artifactها |
