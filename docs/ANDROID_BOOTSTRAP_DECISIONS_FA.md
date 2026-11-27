@@ -13,7 +13,7 @@
 | UI toolkit | Jetpack Compose + Material 3 | انتخاب اولیه؛ ارزیابی RTL و دسترس‌پذیری ادامه دارد |
 | Build system | Gradle Kotlin DSL | انتخاب اولیه |
 | Android Gradle Plugin | 9.5.0 | نسخه ثابت؛ سازگار با Gradle 9.6.0 و JDK 17 طبق مستندات رسمی بررسی‌شده |
-| Gradle در CI | 9.6.0 | در CI به‌صورت ثابت نصب می‌شود؛ Gradle Wrapper هنوز باید اضافه شود |
+| Gradle | 9.6.0 | از طریق Gradle Wrapper رسمی؛ توزیع با SHA-256 ثابت اعتبارسنجی می‌شود |
 | Kotlin | 2.4.10 | نسخه ثابت مطابق نمونه پیکربندی مستند رسمی AGP |
 | Compose BOM | 2026.06.01 | نسخه انتخاب‌شده برای سازگاری با compileSdk 36؛ در CI Run #11 resolve و build شده است |
 | Activity Compose | 1.13.0 | نسخه stable |
@@ -32,7 +32,7 @@
 
 1. نهایی‌سازی minSdk پس از تحلیل نسخه‌های هدف و سهم بازار.
 2. بررسی مجدد targetSdk و سیاست Google Play پیش از انتشار.
-3. اضافه‌کردن Gradle Wrapper رسمی (scripts + wrapper JAR) و checksum معتبر.
+3. اجرای کامل و تأیید Wrapper در CI و محیط توسعه؛ بررسی تطبیق checksum فایل wrapper JAR با مرجع رسمی.
 4. افزودن ماژول‌های domain/data/platform فقط همراه با قرارداد و تست.
 5. تکمیل CI با instrumentation/UI tests روی emulator و بررسی dependency/security.
 6. بررسی رقبا نسخه‌به‌نسخه پیش از طراحی قابلیت‌های مهم.
@@ -46,4 +46,4 @@
 
 ## وضعیت اجرا
 
-CI Run #11 روی commit `54491e58ee21ba4e625f359661de89e2a3faf531` با موفقیت taskهای `:app:assembleDebug`, `:app:testDebugUnitTest`, `:app:assembleDebugAndroidTest` و `:app:lintDebug` را اجرا کرد. این نتیجه، build و unit tests و lint و کامپایل تست‌های instrumentation را در runner تأیید می‌کند؛ آزمون instrumentation روی emulator/device اجرا نشده و نصب/رفتار روی دستگاه واقعی نیز تأیید نشده است. Gradle Wrapper همچنان باز است.
+CI Run #11 روی commit `54491e58ee21ba4e625f359661de89e2a3faf531` با موفقیت taskهای `:app:assembleDebug`, `:app:testDebugUnitTest`, `:app:assembleDebugAndroidTest` و `:app:lintDebug` را اجرا کرد. این نتیجه، build و unit tests و lint و کامپایل تست‌های instrumentation را در runner تأیید می‌کند؛ آزمون instrumentation روی emulator/device اجرا نشده و نصب/رفتار روی دستگاه واقعی نیز تأیید نشده است. Gradle Wrapper رسمی به commit `6db94fc3ce629c6a48b40100f39ca484460949cd` اضافه شده است؛ اجرای CI با `./gradlew` برای پذیرش نهایی لازم است.
