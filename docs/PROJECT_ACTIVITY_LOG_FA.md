@@ -93,3 +93,11 @@
 | ACT-015 | تکمیل Run #5 با شکست در `:app:checkDebugAarMetadata`. لاگ نشان داد ۱۱ وابستگی AndroidX Compose نسخه 1.12.1 به compileSdk سطح 37 نیاز دارند؛ پروژه روی API 36 بود. راه‌اندازی SDK و نصب بسته‌ها موفق بود. | [Workflow Run #5](https://github.com/eblueman/SMS-Center/actions/runs/46046922097) | علت شکست با لاگ تأیید شد؛ تست‌ها و Lint به تأیید نرسیدند |
 | ACT-016 | ارتقای compileSdk به 37 و تغییر بسته نصب CI به `platforms;android-37`؛ targetSdk=36 و minSdk=26 بدون تغییر ماندند. | [PR #16](https://github.com/eblueman/SMS-Center/pull/16)، commit نهایی `6d61f2b063371ffbde40a35bd5f670ba53c4260a` | PR باز و Draft؛ Run #6 آغاز شده و نتیجه هنوز تأیید نشده است |
 
+
+
+### 2026-11-27 — شکست نصب SDK سطح 37 و اصلاح مبنای وابستگی
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-017 | Run #6 پس از موفقیت setup-android در نصب بسته `platforms;android-37` شکست خورد؛ sdkmanager اعلام کرد بسته در مخزن قابل‌دسترسی Runner یافت نشد و Gradle اجرا نشد. | [Workflow Run #6](https://github.com/eblueman/SMS-Center/actions/runs/46047703987) | علت شکست مرحله نصب SDK با لاگ مشخص شد |
+| ACT-018 | در PR #16 مسیر اصلاح شد: compileSdk و بسته SDK به سطح 36 برگشتند و Compose BOM از 2026.09.00 به 2026.07.00 تغییر کرد تا از خط Compose پیش از الزام API 37 استفاده شود. توضیح PR اصلاح شد. | [PR #16](https://github.com/eblueman/SMS-Center/pull/16)، آخرین commit مشاهده‌شده `50809ec2c044e48ce1853f3bb8fdcbaaa4dd88fe` | تغییر ثبت شده؛ اجرای CI روی commit جدید هنوز انجام/تأیید نشده است |
