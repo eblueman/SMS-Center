@@ -41,9 +41,9 @@
 
 - Android Gradle Plugin 9.5.0 و سازگاری Gradle 9.6.0/JDK 17: https://developer.android.com/build/releases/agp-9-5-0-release-notes
 - AGP compatibility table: https://developer.android.com/build/releases/about-agp
-- Compose BOM stable 2026.09.00: https://developer.android.com/develop/ui/compose/bom
+- Compose BOM stable 2026.06.01: https://developer.android.com/develop/ui/compose/bom
 - Activity Compose 1.13.0: https://developer.android.com/jetpack/androidx/releases/activity
 
 ## وضعیت اجرا
 
-CI Run #11 روی commit `54491e58ee21ba4e625f359661de89e2a3faf531` با موفقیت taskهای `:app:assembleDebug`, `:app:testDebugUnitTest`, `:app:assembleDebugAndroidTest` و `:app:lintDebug` را اجرا کرد. این نتیجه، build و unit tests و lint و کامپایل تست‌های instrumentation را در runner تأیید می‌کند؛ آزمون instrumentation روی emulator/device اجرا نشده و نصب/رفتار روی دستگاه واقعی نیز تأیید نشده است. Gradle Wrapper رسمی به commit `6db94fc3ce629c6a48b40100f39ca484460949cd` اضافه شده است؛ اجرای CI با `./gradlew` برای پذیرش نهایی لازم است.
+CI Run #19 روی commit `7240e4b1d55309031e76d5f076bc4cacd672447f` با موفقیت Gradle Wrapper 9.6.0، بررسی SHA-256 فایل Wrapper JAR، `:app:assembleDebug`، `:app:assembleDebugAndroidTest` و `:app:lintDebug` را اجرا کرد. `:app:testDebugUnitTest` با `NO-SOURCE` پایان یافت و unit test واقعی اجرا نشد. تست UI فقط کامپایل شده و اجرای instrumentation روی emulator/device انجام نشده است. APK در runner ساخته شد، اما هنوز artifact قابل دانلود منتشر نشده و نصب/رفتار روی Samsung A73 واقعی تأیید نشده است. Wrapper با checksum توزیع و checksum JAR pin شده است.
