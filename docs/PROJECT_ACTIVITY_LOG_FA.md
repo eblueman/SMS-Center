@@ -213,3 +213,10 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
 |---|---|---|---|
 | ACT-040 | ایجاد ماژول pure Kotlin به نام `:core:domain`، مدل operation و وضعیت مستقل هر part، ماشین حالت dispatch، رد callback تکراری/نامعتبر، قرارداد subscriptionId حل‌شده و ۹ تست JVM؛ ADR-0005 نیز افزوده شد. | [Issue #22](https://github.com/eblueman/SMS-Center/issues/22)، [PR #23](https://github.com/eblueman/SMS-Center/pull/23) | `IN_PROGRESS`؛ منتظر CI برای build و اجرای واقعی تست‌های JVM |
+
+
+### 2026-11-27 — تحلیل SARIF و رفع یافته‌های lint قابل اقدام
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-041 | SARIF مربوط به Run #22 بررسی شد: ۱۱ finding شامل هشدار API target قدیمی، نسخه‌های جدیدتر ابزارها، backup rules، نبود launcher icon، عدم resource shrinking و ObsoleteLintCustomCheck بود. موارد قابل اقدام در PR #23 اصلاح شدند: AGP/Kotlin/Gradle patch update، backup/data-extraction exclusions، adaptive icon، resource shrinking و invariantهای مدل دامنه. targetSdk/compileSdk و Compose BOM فعلاً به‌دلیل محدودیت SDK 37 ثابت ماندند. | [Run #22](https://github.com/eblueman/SMS-Center/actions/runs/46051519735)، [PR #23](https://github.com/eblueman/SMS-Center/pull/23) | اصلاحات اعمال شد؛ نتیجه lint جدید در CI در انتظار است |
