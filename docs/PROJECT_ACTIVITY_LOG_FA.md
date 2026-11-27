@@ -161,3 +161,10 @@
 | ACT-028 | افزودن gate بررسی SHA-256 فایل Wrapper JAR به CI؛ اولین پیاده‌سازی فرمان shell به‌علت escape نادرست newline شکست خورد و Gradle اجرا نشد. | [Workflow Run](https://github.com/eblueman/SMS-Center/actions/runs/46050125376) | شکست gate شناسایی و علت از لاگ مشخص شد |
 | ACT-029 | اصلاح فرمان checksum به ورودی ساده `echo` و افزودن timeout/retry مناسب برای دانلود Gradle؛ اجرای مجدد CI آغاز شد. همچنین تست Compose به API v2 مهاجرت داده شد تا هشدار deprecation رفع شود. | commit `b78b88f8624e7ca0cc169f34220f8cb5683820dc`، [PR #18](https://github.com/eblueman/SMS-Center/pull/18) | `IN_PROGRESS`؛ منتظر نتیجه Run جدید |
 | ACT-030 | ایجاد Issue مستقل برای افزودن JVM unit testهای معنادار و جلوگیری از تعبیر `NO-SOURCE` به‌عنوان پوشش تست. | [Issue #21](https://github.com/eblueman/SMS-Center/issues/21) | `PLANNED` |
+
+
+### 2026-11-27 — اصلاح فرمت پیکربندی Wrapper پس از شکست CI
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-031 | Run قبلی نشان داد رشته literal حاوی `\n` در مقدار `networkTimeout` نوشته شده و Wrapper نتوانست properties را parse کند. فایل با newline واقعی و هر property در خط مستقل اصلاح شد؛ اجرای مجدد روی commit `7240e4b1d55309031e76d5f076bc4cacd672447f` آغاز شد. | [Workflow Run](https://github.com/eblueman/SMS-Center/actions/runs/46050273493)، [PR #18](https://github.com/eblueman/SMS-Center/pull/18) | `IN_PROGRESS`؛ منتظر نتیجه Wrapper و CI |
