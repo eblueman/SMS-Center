@@ -12,7 +12,7 @@
 | زبان | Kotlin | انتخاب اولیه |
 | UI toolkit | Jetpack Compose + Material 3 | انتخاب اولیه؛ ارزیابی RTL و دسترس‌پذیری ادامه دارد |
 | Build system | Gradle Kotlin DSL | انتخاب اولیه |
-| Android Gradle Plugin | 9.5.0 | نسخه ثابت؛ سازگار با Gradle 9.6.1 و JDK 17 طبق مستندات رسمی بررسی‌شده |
+| Android Gradle Plugin | 9.5.0 | نسخه ثابت؛ سازگار با Gradle 9.9.3 و JDK 17 طبق مستندات رسمی بررسی‌شده |
 | Gradle | 9.6.0 | از طریق Gradle Wrapper رسمی؛ توزیع با SHA-256 ثابت اعتبارسنجی می‌شود |
 | Kotlin | 2.4.10 | نسخه ثابت مطابق نمونه پیکربندی مستند رسمی AGP |
 | Compose BOM | 2026.06.01 | نسخه انتخاب‌شده برای سازگاری با compileSdk 36؛ در CI Run #11 resolve و build شده است |

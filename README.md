@@ -11,7 +11,7 @@
 ## ابزارهای ساخت
 
 - JDK 17
-- Gradle Wrapper 9.6.1 (با checksum رسمی)
+- Gradle Wrapper 9.9.3 (با checksum رسمی)
 - Android SDK Platform 36 و Build Tools 36.0.0
 - Android Gradle Plugin 9.5.3
 - Kotlin 2.4.21
