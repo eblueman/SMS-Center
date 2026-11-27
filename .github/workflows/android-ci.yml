@@ -44,6 +44,9 @@ jobs:
 
       - name: Run instrumentation tests on API 36 emulator
         uses: ReactiveCircus/android-emulator-runner@e89f39f1abbbd05b1113a29cf4db69e7540cae5a
+        env:
+          # GitHub-hosted runners may not expose KVM; explicitly permit the emulator's TCG fallback.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 36
           target: google_apis
