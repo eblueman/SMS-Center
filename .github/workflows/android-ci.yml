@@ -16,6 +16,7 @@ jobs:
   verify:
     name: Build, unit tests, and lint
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -41,6 +42,17 @@ jobs:
       - name: Verify Android project
         run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease :core:domain:test
 
+      - name: Run instrumentation tests on API 36 emulator
+        uses: ReactiveCircus/android-emulator-runner@e89f39f1abbbd05b1113a29cf4db69e7540cae5a
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-boot-timeout: 600
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest
+
       - name: Upload debug APK and lint report
         if: success()
         uses: actions/upload-artifact@v7
@@ -53,5 +65,7 @@ jobs:
             app/build/reports/lint-results-debug.html
             core/domain/build/reports/tests/test/**
             core/domain/build/test-results/test/**
+            app/build/outputs/androidTest-results/connected/**
+            app/build/reports/androidTests/connected/**
           if-no-files-found: error
           retention-days: 14
