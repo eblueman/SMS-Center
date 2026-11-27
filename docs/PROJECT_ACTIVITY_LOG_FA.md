@@ -199,3 +199,10 @@
 |---|---|---|---|
 | ACT-037 | Run #21 روی commit `d9d6b97c56c9687343cd9f15390b68a49af40950` موفق شد؛ checksum Wrapper، build debug، کامپایل AndroidTest، lint و بارگذاری artifact تأیید شدند. Artifact شامل APK دیباگ و گزارش‌های lint با retention تا 2026-12-11 است. | [Workflow Run #21](https://github.com/eblueman/SMS-Center/actions/runs/46051014456)، artifact ID `15224796728` | `TESTED`؛ artifact در GitHub Actions موجود است |
 | ACT-038 | اکشن‌های CI به نسخه‌های Node 24 ارتقا یافتند و build/lint نوع release نیز به taskهای الزامی افزوده شد؛ artifact شامل APK unsigned release هم خواهد بود. | commit `11d0ab8598e9537b309930694dafb74e58ba54ba`، [PR #18](https://github.com/eblueman/SMS-Center/pull/18) | `IN_PROGRESS`؛ منتظر CI جدید |
+
+
+### 2026-11-27 — موفقیت کامل دروازه Debug/Release و ارتقای اکشن‌ها
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-039 | Run #22 با اکشن‌های Node 24 موفق شد: checksum Wrapper JAR، assembleDebug، assembleRelease، assembleDebugAndroidTest، lintDebug و lintRelease. Artifact شامل APK دیباگ، APK unsigned ریلیز و گزارش‌های lint با retention تا 2026-12-11 ذخیره شد. هشدار deprecation مربوط به Node 20 در لاگ جدید مشاهده نشد. | [Workflow Run #22](https://github.com/eblueman/SMS-Center/actions/runs/46051519735)، artifact ID `15224647798` | `TESTED` برای buildهای debug/release، lint و artifact؛ unit tests هنوز `NO-SOURCE` و instrumentation فقط compile شده است |
