@@ -12,9 +12,9 @@
 | زبان | Kotlin | انتخاب اولیه |
 | UI toolkit | Jetpack Compose + Material 3 | انتخاب اولیه؛ ارزیابی RTL و دسترس‌پذیری ادامه دارد |
 | Build system | Gradle Kotlin DSL | انتخاب اولیه |
-| Android Gradle Plugin | 9.5.0 | نسخه ثابت؛ سازگار با Gradle 9.9.3 و JDK 17 طبق مستندات رسمی بررسی‌شده |
-| Gradle | 9.6.0 | از طریق Gradle Wrapper رسمی؛ توزیع با SHA-256 ثابت اعتبارسنجی می‌شود |
-| Kotlin | 2.4.10 | نسخه ثابت مطابق نمونه پیکربندی مستند رسمی AGP |
+| Android Gradle Plugin | 9.5.3 | نسخه patch فعلی؛ سازگار با Gradle 9.6.0+ و JDK 17 |
+| Gradle | 9.9.3 | از طریق Gradle Wrapper رسمی؛ توزیع با SHA-256 ثابت اعتبارسنجی می‌شود |
+| Kotlin | 2.4.21 | نسخه patch فعلی برای Android و JVM domain |
 | Compose BOM | 2026.06.01 | نسخه انتخاب‌شده برای سازگاری با compileSdk 36؛ در CI Run #11 resolve و build شده است |
 | Activity Compose | 1.13.0 | نسخه stable |
 | compileSdk | 36 | منطبق با دستگاه مرجع Android 16 |
@@ -22,7 +22,7 @@
 | minSdk | 26 | **موقت**؛ هنوز تصمیم محصولی نهایی نیست و نیازمند تحلیل بازار/سازگاری است |
 | JVM target | 17 | مطابق حداقل JDK اعلام‌شده برای AGP 9.5 |
 | applicationId | com.eblueman.smscenter | اولیه؛ پیش از انتشار نهایی قابل تغییر با بررسی اثر مهاجرت است |
-| ماژول‌ها | فقط :app | جلوگیری از خردسازی زودهنگام؛ جداسازی domain/platform پس از شکل‌گیری قراردادها |
+| ماژول‌ها | :app و :core:domain | domain مستقل از Android برای مدل‌ها و ماشین حالت؛ data/platform بعداً با قرارداد و تست اضافه می‌شوند |
 
 ## حریم خصوصی و مجوزها
 
@@ -33,7 +33,7 @@
 1. نهایی‌سازی minSdk پس از تحلیل نسخه‌های هدف و سهم بازار.
 2. بررسی مجدد targetSdk و سیاست Google Play پیش از انتشار.
 3. اجرای کامل و تأیید Wrapper در CI و محیط توسعه؛ بررسی تطبیق checksum فایل wrapper JAR با مرجع رسمی.
-4. افزودن ماژول‌های domain/data/platform فقط همراه با قرارداد و تست.
+4. افزودن ماژول‌های data/platform فقط همراه با قرارداد و تست.
 5. تکمیل CI با instrumentation/UI tests روی emulator و بررسی dependency/security.
 6. بررسی رقبا نسخه‌به‌نسخه پیش از طراحی قابلیت‌های مهم.
 
@@ -46,4 +46,4 @@
 
 ## وضعیت اجرا
 
-CI Run #22 روی commit `11d0ab8598e9537b309930694dafb74e58ba54ba` با موفقیت Gradle Wrapper 9.6.0، بررسی SHA-256 فایل Wrapper JAR، `:app:assembleDebug`، `:app:assembleRelease`، `:app:assembleDebugAndroidTest`، `:app:lintDebug` و `:app:lintRelease` را اجرا کرد. `:app:testDebugUnitTest` با `NO-SOURCE` پایان یافت و unit test واقعی اجرا نشد. تست UI فقط کامپایل شده و اجرای instrumentation روی emulator/device انجام نشده است. APK دیباگ و release unsigned و گزارش‌های lint به‌صورت artifact با retention برابر ۱۴ روز ذخیره شدند؛ نصب/رفتار روی Samsung A73 واقعی تأیید نشده است. Wrapper با checksum توزیع و checksum JAR pin شده است.
+CI Run #26 روی commit `d7763fb427698d5bb6d79866b14361d9ce6bda0c` با موفقیت Wrapper 9.9.3، بررسی SHA-256 Wrapper JAR، debug/release assemble، debug/release lint، کامپایل AndroidTest و ۱۰ تست JVM واقعی در `:core:domain:test` را اجرا کرد. `:app:testDebugUnitTest` همچنان `NO-SOURCE` است. تست UI فقط کامپایل شده و اجرای instrumentation روی emulator/device انجام نشده است. APK دیباگ و release unsigned و گزارش‌های lint/test به‌صورت artifact با retention برابر ۱۴ روز ذخیره شدند؛ نصب/رفتار روی Samsung A73 واقعی تأیید نشده است. چهار finding باقی‌مانده در Issue #24 ثبت شده‌اند.

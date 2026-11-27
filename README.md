@@ -24,6 +24,7 @@ Gradle Wrapper رسمی در مخزن قرار گرفته و توزیع Gradle �
 ```bash
 ./gradlew --version
 ./gradlew :app:assembleDebug
+./gradlew :core:domain:test
 ./gradlew :app:testDebugUnitTest
 ./gradlew :app:assembleDebugAndroidTest
 ./gradlew :app:lintDebug
@@ -35,15 +36,16 @@ Gradle Wrapper رسمی در مخزن قرار گرفته و توزیع Gradle �
 
 `app/build/outputs/apk/debug/app-debug.apk`
 
-CI در Run #22 با موفقیت Gradle Wrapper 9.6.0، بررسی SHA-256 فایل Wrapper JAR، assembleDebug، assembleRelease، assembleDebugAndroidTest، lintDebug و lintRelease را اجرا کرده است. task مربوط به `testDebugUnitTest` با وضعیت `NO-SOURCE` پایان یافت؛ بنابراین هنوز JVM unit test واقعی وجود ندارد. تست UI فقط کامپایل شده و اجرای آن روی emulator در Issue #20 پیگیری می‌شود. APK دیباگ و release unsigned به‌همراه گزارش‌های lint به‌صورت artifact با retention برابر ۱۴ روز ذخیره شده‌اند؛ نصب روی دستگاه واقعی انجام نشده است.
+CI Run #26 با Gradle Wrapper 9.9.3، بررسی SHA-256 فایل Wrapper JAR، assembleDebug، assembleRelease، assembleDebugAndroidTest، lintDebug، lintRelease و ۱۰ تست JVM واقعی در :core:domain:test موفق شد. task مربوط به :app:testDebugUnitTest همچنان NO-SOURCE است. تست UI فقط کامپایل شده و اجرای آن روی emulator در Issue #20 پیگیری می‌شود. APK دیباگ و release unsigned، گزارش‌های lint و گزارش تست دامنه به‌صورت artifact با retention برابر ۱۴ روز ذخیره شده‌اند؛ نصب روی دستگاه واقعی انجام نشده است.
 
 ## ساختار فعلی
 
 - `:app`: نقطه ورود برنامه و پوسته Compose
+- `:core:domain`: مدل و ماشین حالت pure Kotlin برای ارسال Multipart SMS؛ مستقل از Android SDK و دارای تست‌های JVM
 - `gradle/libs.versions.toml`: نسخه‌های ثابت وابستگی‌ها
 - `.github/workflows/android-ci.yml`: build، unit tests و lint در CI
 
-در این مرحله عمداً فقط یک ماژول ایجاد شده است. مرزبندی domain/data/platform پس از تثبیت قراردادها و همراه با تست اضافه خواهد شد.
+مرزبندی domain آغاز شده است؛ ماژول‌های data و platform پس از تثبیت قراردادها و همراه با تست اضافه خواهند شد.
 
 ## مستندات
 
