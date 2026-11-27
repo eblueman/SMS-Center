@@ -84,3 +84,12 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
 |---|---|---|---|
 | ACT-014 | اجرای CI مربوط به PR #15 با موفقیت از مراحل Set up Android SDK و نصب Android SDK Platform 36 / Build Tools 36.0.0 عبور کرد؛ مرحله Verify Android project هنگام آخرین مشاهده همچنان در حال اجرا بود. | [Workflow Run](https://github.com/eblueman/SMS-Center/actions/runs/46046922097) | راه‌اندازی SDK موفق؛ نتیجه Build و آزمون‌ها نامشخص / در حال اجرا |
+
+
+### 2026-11-27 — نتیجه CI و رفع ناسازگاری API سطح Compose
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-015 | تکمیل Run #5 با شکست در `:app:checkDebugAarMetadata`. لاگ نشان داد ۱۱ وابستگی AndroidX Compose نسخه 1.12.1 به compileSdk سطح 37 نیاز دارند؛ پروژه روی API 36 بود. راه‌اندازی SDK و نصب بسته‌ها موفق بود. | [Workflow Run #5](https://github.com/eblueman/SMS-Center/actions/runs/46046922097) | علت شکست با لاگ تأیید شد؛ تست‌ها و Lint به تأیید نرسیدند |
+| ACT-016 | ارتقای compileSdk به 37 و تغییر بسته نصب CI به `platforms;android-37`؛ targetSdk=36 و minSdk=26 بدون تغییر ماندند. | [PR #16](https://github.com/eblueman/SMS-Center/pull/16)، commit نهایی `6d61f2b063371ffbde40a35bd5f670ba53c4260a` | PR باز و Draft؛ Run #6 آغاز شده و نتیجه هنوز تأیید نشده است |
+
