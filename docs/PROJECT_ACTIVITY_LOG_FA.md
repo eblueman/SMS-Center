@@ -263,3 +263,11 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
 |---|---|---|---|
 | ACT-048 | Run #29 پس از اصلاح TCG اجرا شد. مرحله checksum و تمام build/unit-test/lintهای پروژه با موفقیت تمام شدند؛ اما emulator API 36 روی runner لینوکسی فاقد KVM در وضعیت offline ماند و پس از ۶۰۰ ثانیه boot timeout شد. لاگ صریحاً نبود hardware acceleration و هشدارهای محدودیت TCG را نشان می‌دهد. بنابراین تست instrumentation اصلاً آغاز نشده است؛ این شکست را نباید به شکست تست اپلیکیشن تعبیر کرد. اجرای emulator با TCG روی این runner برای gate الزامی قابل اتکا نیست و باید به runner دارای شتاب‌دهی سخت‌افزاری منتقل یا به مسیر مستقل device testing تبدیل شود. | [Run #29](https://github.com/eblueman/SMS-Center/actions/runs/46060026764)، [PR #23](https://github.com/eblueman/SMS-Center/pull/23) | build/domain tests/lint: TESTED؛ emulator instrumentation: BLOCKED به‌علت زیرساخت runner؛ PR همچنان Draft و باز |
+
+
+### 2026-11-28 — جداسازی آزمون Instrumentation از Runner عمومی و سخت‌سازی snapshot دامنه
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-049 | بر اساس لاگ Run #29، اجرای emulator از job عمومی Ubuntu حذف شد. job اصلی PR فقط build، JVM tests، lint و artifact را روی hosted runner اجرا می‌کند. اجرای instrumentation به اجرای دستی workflow و runner اختصاصی self-hosted با labelهای `linux`, `x64`, `android-emulator` منتقل شد؛ action و نسخه آن pin شده و اجرای connected tests همچنان یک کار مستقل است. این تغییر شکست زیرساخت را به موفقیت تست تعبیر نمی‌کند؛ تا زمان فراهم بودن runner دارای KVM، instrumentation همچنان `BLOCKED` است. | [PR #23](https://github.com/eblueman/SMS-Center/pull/23)، commit `0f3ebcc9345233a1f019e210b562c67ebfb7dfcd` | Workflow اصلاح شد؛ hosted CI و اجرای دستی hardware runner منتظر شواهد Run جدید |
+| ACT-050 | رفع ضعف immutability در `MultipartSendOperation`: ورودی parts اکنون در زمان ساخت snapshot می‌شود و getter یک کپی جداشده برمی‌گرداند؛ API داخلی copy نیز برای reducer جایگزین data-class copy شد. دو تست جدید برای تغییر لیست ورودی پس از ساخت و تلاش برای تغییر لیست خروجی اضافه شد. | [PR #23](https://github.com/eblueman/SMS-Center/pull/23)، commitهای `83c222da17f2b4f9d14fcc331e713a3b048ec574` و `8d54251cb3e8157598d142ac1a88e2bfa443042a` | پیاده‌سازی و تست‌ها ثبت شدند؛ نتیجه CI جدید هنوز در انتظار است |
