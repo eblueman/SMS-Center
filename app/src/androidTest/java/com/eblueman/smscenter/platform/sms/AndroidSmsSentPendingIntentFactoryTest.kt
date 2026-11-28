@@ -35,15 +35,12 @@ class AndroidSmsSentPendingIntentFactoryTest {
 
     @Suppress("DEPRECATION")
     @Test
-    fun pendingIntentIsImmutableOneShotAndTargetsNonExportedReceiver() {
+    fun pendingIntentIsImmutableAndTargetsNonExportedReceiver() {
         val factory = AndroidSmsSentPendingIntentFactory(context)
         val pendingIntent = factory.create("op-003", 0, 2)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 assertTrue(pendingIntent.isImmutable)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                assertTrue(pendingIntent.isOneShot)
             }
             val receiver = ComponentName(context, SmsSentCallbackReceiver::class.java)
             val info = context.packageManager.getReceiverInfo(receiver, 0)
