@@ -6,6 +6,11 @@ import com.eblueman.smscenter.domain.send.RepositoryMutation
 import com.eblueman.smscenter.domain.send.SendTransition
 import com.eblueman.smscenter.domain.send.MultipartSendOperationRepository
 
+fun interface DispatchReadiness {
+    /** True only after startup recovery has completed successfully. */
+    fun isReady(): Boolean
+}
+
 fun interface SmsSentCallbackHandleFactory {
     fun create(operationId: String, partIndex: Int, subscriptionId: Int): SmsPartSentCallbackHandle
 }
@@ -23,7 +28,8 @@ sealed interface PersistedSmsDispatchResult {
         INVALID_PREPARED_OPERATION,
         QUEUE_PERSISTENCE_FAILED,
         DISPATCH_STATE_PERSISTENCE_FAILED,
-        INVALID_DOMAIN_TRANSITION
+        INVALID_DOMAIN_TRANSITION,
+        STARTUP_RECOVERY_NOT_COMPLETE
     }
 }
 
@@ -38,12 +44,20 @@ sealed interface PersistedSmsDispatchResult {
 class PersistedMultipartSmsDispatcher(
     private val repository: MultipartSendOperationRepository,
     private val sender: SmsMultipartSender,
-    private val callbackFactory: SmsSentCallbackHandleFactory
+    private val callbackFactory: SmsSentCallbackHandleFactory,
+    private val readiness: DispatchReadiness
 ) {
     fun dispatch(
         operationId: String,
         prepared: PreparedMultipartSms
     ): PersistedSmsDispatchResult {
+        // Never block waiting for startup I/O: reject until recovery has completed.
+        if (!readiness.isReady()) {
+            return PersistedSmsDispatchResult.NotDispatched(
+                PersistedSmsDispatchResult.Reason.STARTUP_RECOVERY_NOT_COMPLETE
+            )
+        }
+
         if (!SmsSentCallbackContract.isValidOperationId(operationId)) {
             return PersistedSmsDispatchResult.NotDispatched(
                 PersistedSmsDispatchResult.Reason.INVALID_OPERATION_ID
