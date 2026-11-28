@@ -19,7 +19,10 @@ class PersistedMultipartSmsDispatcherTest {
         val dispatcher = PersistedMultipartSmsDispatcher(
             repository,
             SmsMultipartSender(gateway),
-            SmsSentCallbackHandleFactory { _, _, _ -> TestCallbackHandle() },
+            SmsSentCallbackHandleFactory { _, _, _ ->
+                events += "prepare"
+                TestCallbackHandle()
+            },
             DispatchReadiness { true }
         )
 
@@ -32,7 +35,7 @@ class PersistedMultipartSmsDispatcherTest {
             PersistedSmsDispatchResult.AcceptedByPlatform("operation-1"),
             result
         )
-        assertEquals(listOf("insert", "begin", "send"), events)
+        assertEquals(listOf("insert", "prepare", "prepare", "begin", "send"), events)
         assertEquals(1, gateway.dispatchCount)
     }
 
@@ -80,7 +83,7 @@ class PersistedMultipartSmsDispatcherTest {
         )
 
         assertTrue(result is PersistedSmsDispatchResult.NotDispatched)
-        assertEquals(listOf("insert", "begin"), events)
+        assertEquals(listOf("insert", "begin", "not-dispatched"), events)
         assertEquals(0, gateway.dispatchCount)
     }
 
@@ -92,17 +95,25 @@ class PersistedMultipartSmsDispatcherTest {
         val dispatcher = PersistedMultipartSmsDispatcher(
             repository,
             SmsMultipartSender(gateway),
-            SmsSentCallbackHandleFactory { _, _, _ -> error("callback factory failure") },
+            SmsSentCallbackHandleFactory { _, index, _ ->
+                if (index == 1) error("callback factory failure")
+                TestCallbackHandle { events += "cancel" }
+            },
             DispatchReadiness { true }
         )
 
         val result = dispatcher.dispatch(
             "operation-4",
-            PreparedMultipartSms(7, "not-persisted", listOf("part-a"))
+            PreparedMultipartSms(7, "not-persisted", listOf("part-a", "part-b"))
         )
 
-        assertTrue(result is PersistedSmsDispatchResult.NotDispatched)
-        assertEquals(emptyList<String>(), events)
+        assertEquals(
+            PersistedSmsDispatchResult.NotDispatched(
+                PersistedSmsDispatchResult.Reason.CALLBACK_PREPARATION_FAILED
+            ),
+            result
+        )
+        assertEquals(listOf("insert", "cancel", "not-dispatched"), events)
         assertEquals(0, gateway.dispatchCount)
     }
 
@@ -112,7 +123,7 @@ class PersistedMultipartSmsDispatcherTest {
         val events = mutableListOf<String>()
         val repository = RecordingRepository(events)
         val gateway = RecordingGateway(events)
-        val sharedHandle = TestCallbackHandle()
+        val sharedHandle = TestCallbackHandle { events += "cancel" }
         val dispatcher = PersistedMultipartSmsDispatcher(
             repository,
             SmsMultipartSender(gateway),
@@ -131,7 +142,10 @@ class PersistedMultipartSmsDispatcherTest {
             ),
             result
         )
-        assertEquals(emptyList<String>(), events)
+        assertEquals(
+            listOf("insert", "cancel", "cancel", "not-dispatched"),
+            events
+        )
         assertEquals(0, gateway.dispatchCount)
     }
 
@@ -195,8 +209,10 @@ class PersistedMultipartSmsDispatcherTest {
         assertEquals(0, gateway.dispatchCount)
     }
 
-    private class TestCallbackHandle : SmsPartSentCallbackHandle {
-        override fun cancel() = Unit
+    private class TestCallbackHandle(
+        private val onCancel: () -> Unit = {}
+    ) : SmsPartSentCallbackHandle {
+        override fun cancel() = onCancel()
     }
 
     private class RecordingGateway(
