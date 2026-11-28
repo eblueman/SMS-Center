@@ -13,6 +13,7 @@ import com.eblueman.smscenter.domain.send.SmsPartCallbackResult
 import com.eblueman.smscenter.domain.send.SmsPartStatus
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -164,6 +165,61 @@ class RoomMultipartSendOperationRepositoryTest {
             MultipartSendStatus.RECONCILIATION_REQUIRED,
             repository.find("late-callback")?.status
         )
+    }
+
+
+    @Test
+    fun queuedInsertRollsBackOperationWhenPartInsertFails() {
+        database.openHelper.writableDatabase.execSQL(
+            """
+            CREATE TRIGGER abort_part_insert
+            BEFORE INSERT ON multipart_send_parts
+            BEGIN
+                SELECT RAISE(ABORT, 'injected part insert failure');
+            END
+            """.trimIndent()
+        )
+
+        var thrown = false
+        try {
+            repository.insertQueued(queuedOperation("rollback-insert"))
+        } catch (_: RuntimeException) {
+            thrown = true
+        }
+
+        assertTrue(thrown)
+        assertNull(repository.find("rollback-insert"))
+    }
+
+    @Test
+    fun callbackRollsBackPartWhenAggregateUpdateFails() {
+        repository.insertQueued(queuedOperation("rollback-callback"))
+        repository.beginDispatch("rollback-callback")
+        database.openHelper.writableDatabase.execSQL(
+            """
+            CREATE TRIGGER abort_operation_update
+            BEFORE UPDATE ON multipart_send_operations
+            BEGIN
+                SELECT RAISE(ABORT, 'injected aggregate update failure');
+            END
+            """.trimIndent()
+        )
+
+        var thrown = false
+        try {
+            repository.recordPartCallback(
+                "rollback-callback",
+                0,
+                SmsPartCallbackResult.SentToNetwork
+            )
+        } catch (_: RuntimeException) {
+            thrown = true
+        }
+
+        assertTrue(thrown)
+        val restored = requireNotNull(repository.find("rollback-callback"))
+        assertEquals(MultipartSendStatus.DISPATCHING, restored.status)
+        assertEquals(SmsPartStatus.PENDING, restored.parts[0].status)
     }
 
     private fun queuedOperation(
