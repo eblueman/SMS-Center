@@ -72,7 +72,14 @@ class AndroidSmsManagerGateway(
         ) {
             throw SmsPlatformUnavailableException("SMS telephony messaging is unavailable.")
         }
-        return SmsManager.getSmsManagerForSubscriptionId(subscriptionId)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val baseManager = context.getSystemService(SmsManager::class.java)
+                ?: throw SmsPlatformUnavailableException("SmsManager service is unavailable.")
+            baseManager.createForSubscriptionId(subscriptionId)
+        } else {
+            @Suppress("DEPRECATION")
+            SmsManager.getSmsManagerForSubscriptionId(subscriptionId)
+        }
     }
 
     private fun ensureSmsRoleAndPermission() {
