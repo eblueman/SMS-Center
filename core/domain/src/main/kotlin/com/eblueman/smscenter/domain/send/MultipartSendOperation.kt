@@ -5,6 +5,7 @@ enum class MultipartSendStatus {
     QUEUED,
     DISPATCHING,
     RECONCILIATION_REQUIRED,
+    NOT_DISPATCHED,
     SENT_TO_NETWORK,
     PARTIALLY_SENT,
     FAILED,
@@ -67,8 +68,9 @@ class MultipartSendOperation(
         when (status) {
             MultipartSendStatus.DRAFT,
             MultipartSendStatus.QUEUED,
+            MultipartSendStatus.NOT_DISPATCHED,
             MultipartSendStatus.CANCELLED -> require(allPending) {
-                "Draft, queued and cancelled operations must have only pending parts."
+                "Draft, queued, not-dispatched and cancelled operations must have only pending parts."
             }
             MultipartSendStatus.DISPATCHING -> require(hasPending) {
                 "Dispatching operations must have at least one pending part."
