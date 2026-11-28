@@ -17,7 +17,7 @@
 5. درج operation و تمام partها در یک transaction انجام شود.
 6. شروع dispatch فقط با commit پایدار QUEUED → DISPATCHING مجاز است.
 7. callback و aggregate state در یک transaction به‌روزرسانی شوند.
-8. startup recovery تمام DISPATCHINGهای unresolved را به RECONCILIATION_REQUIRED منتقل کند؛ هیچ redispatch خودکاری انجام نشود.
+8. startup recovery عملیات QUEUED باقی‌مانده را به NOT_DISPATCHED (پایان قطعی بدون عبور از مرز SmsManager) و عملیات DISPATCHING را به RECONCILIATION_REQUIRED (نتیجه مبهم) منتقل کند؛ هیچ redispatch خودکاری انجام نشود.
 9. تمام APIهای repository synchronous باقی بمانند تا قرارداد domain مستقل از coroutine بماند؛ فراخوانی فقط روی I/O executor مجاز است.
 10. schema export در مسیر `core/data/schemas` فعال است تا نسخه‌های schema در ادامه همراه migrationها commit شوند.
 
@@ -31,6 +31,8 @@
 - شکست درج یا transition پایدار، dispatch را متوقف می‌کند.
 - callback تکراری یکسان no-op و callback متعارض رد می‌شود.
 - callback دیررس می‌تواند part unresolved را در وضعیت reconciliation حل کند.
+- عملیات QUEUED باقی‌مانده پس از process death به NOT_DISPATCHED تبدیل می‌شود؛ چون قرارداد اجازه فراخوانی SmsManager را پیش از commit وضعیت DISPATCHING نمی‌دهد. این وضعیت terminal است و beginDispatch/callback را نمی‌پذیرد.
+- startup recovery باید پیش از فعال شدن dispatchهای جدید اجرا شود؛ عملیات بازیابی هرگز به صف ارسال مجدد وارد نمی‌شود.
 - تراکنش SQLite و اثر خارجی SmsManager/network یک تراکنش مشترک نیستند؛ Exactly-once قابل تضمین نیست.
 - crash پس از ثبت DISPATCHING ممکن است قبل یا بعد از فراخوانی framework رخ داده باشد؛ وضعیت باید مبهم بماند.
 - هیچ migration مخرب یا fallback به destructive migration مجاز نیست.
@@ -40,10 +42,15 @@
 - آزمون transaction و uniqueness در Room instrumentation.
 - آزمون callbackهای out-of-order، duplicate و conflicting.
 - آزمون process recreation با database file-backed.
-- آزمون startup reconciliation و منع شروع dispatch مجدد.
+- آزمون startup recovery برای هر دو حالت QUEUED و DISPATCHING، و اثبات عدم امکان beginDispatch مجدد.
+- آزمون process recreation با یک عملیات QUEUED باقی‌مانده که باید NOT_DISPATCHED شود.
 - آزمون orchestration که ثابت کند شکست commit باعث عدم فراخوانی SmsManager می‌شود.
 - اجرای build، lint، JVM tests و compile شدن instrumentation در CI.
 - آزمون instrumentation فقط زمانی PASS است که روی emulator/runner واقعی اجرا شود؛ skipped به‌عنوان PASS گزارش نمی‌شود.
+
+## وضعیت پیاده‌سازی recovery
+
+در تغییر تکمیلی PR بعدی، وضعیت دامنه NOT_DISPATCHED و transition امن QUEUED → NOT_DISPATCHED اضافه شده است. پیاده‌سازی Room در یک transaction، QUEUEDها را terminalize و DISPATCHINGها را reconcile می‌کند. این تغییر هنوز نیازمند اجرای واقعی instrumentation روی emulator است. فراخواننده باید startup recovery را قبل از پذیرش dispatch جدید serialize کند.
 
 ## پیامدها
 

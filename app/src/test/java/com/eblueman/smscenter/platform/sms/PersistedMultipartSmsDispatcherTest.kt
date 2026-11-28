@@ -217,7 +217,7 @@ class PersistedMultipartSmsDispatcherTest {
             result: SmsPartCallbackResult
         ): RepositoryMutation = RepositoryMutation.NotFound
 
-        override fun reconcileInterruptedDispatches(): List<MultipartSendOperation> = emptyList()
+        override fun reconcileInterruptedOperations(): List<MultipartSendOperation> = emptyList()
 
         override fun find(operationId: String): MultipartSendOperation? = operation
     }
