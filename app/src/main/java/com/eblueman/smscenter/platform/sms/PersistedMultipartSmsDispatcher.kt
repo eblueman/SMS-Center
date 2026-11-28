@@ -35,8 +35,10 @@ sealed interface PersistedSmsDispatchResult {
 
 /**
  * Enforces durable ordering around the non-transactional Android SMS boundary:
- * callback handles are prepared, QUEUED is committed, DISPATCHING is committed,
- * and only then may SmsMultipartSender invoke the platform gateway.
+ * QUEUED is committed before callback handles are reserved; callback preparation
+ * must succeed before DISPATCHING is committed; only then may SmsMultipartSender
+ * invoke the platform gateway. Unsent handles are canceled on every pre-platform
+ * failure path.
  *
  * A platform exception/result after DISPATCHING is intentionally not retried.
  * Startup recovery will conservatively mark unresolved parts for reconciliation.
