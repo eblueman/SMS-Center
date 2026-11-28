@@ -23,6 +23,9 @@ class SmsCenterApplication : Application(), SmsSentCallbackConsumer, DispatchRea
         get() = callbackIoExecutor
 
     private lateinit var repository: RoomMultipartSendOperationRepository
+    private val callbackHandleFactory by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        AndroidSmsSentCallbackHandleFactory(this)
+    }
 
     /**
      * Application-scoped production composition for SMS-only multipart dispatch.
@@ -34,7 +37,7 @@ class SmsCenterApplication : Application(), SmsSentCallbackConsumer, DispatchRea
         PersistedMultipartSmsDispatcher(
             repository = repository,
             sender = SmsMultipartSender(AndroidSmsManagerGateway(this)),
-            callbackFactory = AndroidSmsSentCallbackHandleFactory(this),
+            callbackFactory = callbackHandleFactory,
             readiness = this
         )
     }
@@ -52,7 +55,18 @@ class SmsCenterApplication : Application(), SmsSentCallbackConsumer, DispatchRea
         // Queue recovery before any callback work on the same serial executor.
         callbackIoExecutor.execute {
             try {
-                repository.reconcileInterruptedOperations()
+                val recovered = repository.reconcileInterruptedOperations()
+                recovered
+                    .filter { it.status == com.eblueman.smscenter.domain.send.MultipartSendStatus.NOT_DISPATCHED }
+                    .forEach { operation ->
+                        operation.parts.forEach { part ->
+                            callbackHandleFactory.cancelIfPresent(
+                                operation.operationId,
+                                part.index,
+                                operation.subscriptionId
+                            )
+                        }
+                    }
                 startupRecoveryReady = true
             } catch (_: RuntimeException) {
                 // Do not log callback metadata or let diagnostics affect messaging.
