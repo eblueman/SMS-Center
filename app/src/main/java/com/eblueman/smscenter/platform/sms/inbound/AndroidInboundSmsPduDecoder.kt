@@ -42,11 +42,7 @@ class AndroidInboundSmsPduDecoder : InboundSmsDecoder {
             "Android returned an incomplete inbound SMS."
         }
 
-        val subscriptionId = intent.getIntExtra(
-            SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX,
-            SubscriptionManager.INVALID_SUBSCRIPTION_ID
-        ).takeIf { it >= 0 }
-
+        val subscriptionId = extractInboundSubscriptionId(intent)
         val segments = messages.map { message ->
             InboundSmsSegment(
                 originatingAddress = message.originatingAddress.orEmpty(),
@@ -64,3 +60,20 @@ class AndroidInboundSmsPduDecoder : InboundSmsDecoder {
         const val EXTRA_PDUS = "pdus"
     }
 }
+
+/**
+ * SMS_DELIVER specifies an optional Long extra named "subscription".
+ * Do not substitute the unrelated default-subscription-change extra or infer
+ * a default SIM when the broadcast does not carry a valid subscription ID.
+ */
+internal fun extractInboundSubscriptionId(intent: Intent): Int? {
+    val rawSubscriptionId = intent.getLongExtra(
+        EXTRA_SUBSCRIPTION_ID,
+        SubscriptionManager.INVALID_SUBSCRIPTION_ID.toLong()
+    )
+    return rawSubscriptionId
+        .takeIf { it >= 0L && it <= Int.MAX_VALUE.toLong() }
+        ?.toInt()
+}
+
+private const val EXTRA_SUBSCRIPTION_ID = "subscription"
