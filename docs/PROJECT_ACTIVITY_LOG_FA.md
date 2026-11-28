@@ -278,3 +278,11 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
 |---|---|---|---|
 | ACT-051 | Run #32 روی commit `0f3ebcc9345233a1f019e210b562c67ebfb7dfcd` با موفقیت خاتمه یافت. checksum Wrapper، نصب SDK، assembleDebug، assembleRelease، assembleDebugAndroidTest، lintDebug، lintRelease و taskهای تست دامنه موفق شدند. گزارش JUnit داخل artifact نشان می‌دهد ۱۲ تست اجرا شده، ۰ شکست، ۰ خطا و ۰ مورد skipped؛ دو تست immutability نیز در همین اجرا PASS شدند. `:app:testDebugUnitTest` همچنان NO-SOURCE است. job مربوط به instrumentation به‌صورت مورد انتظار skipped شد و connected tests اجرا نشدند. SARIF دارای ۴ finding باقی‌مانده است که در Issue #24 پیگیری می‌شوند. artifact شامل APKهای debug/release و گزارش‌های lint/test با retention تا 2026-12-12 است. | [Run #32](https://github.com/eblueman/SMS-Center/actions/runs/46097627623)، artifact ID `15244007939`، [Issue #24](https://github.com/eblueman/SMS-Center/issues/24) | `TESTED` برای build، lint و ۱۲ تست JVM؛ instrumentation همچنان `BLOCKED` به‌علت نبود self-hosted KVM runner |
+
+
+
+### 2026-11-28 — تعریف کار آداپتر Android برای ارسال Multipart SMS بدون fallback به MMS
+
+| شناسه | فعالیت / خروجی | شواهد GitHub و منابع | وضعیت |
+|---|---|---|---|
+| ACT-052 | پس از بازبینی مجدد CI و تأیید اینکه workflow از قبل action شبیه‌ساز را pin کرده و مانع واقعی، نبود self-hosted runner دارای KVM است، کار مستقل آداپتر Android ثبت شد. دامنه شامل تقسیم متن با `SmsManager.divideMessage()`، انتخاب صریح subscription با `getSmsManagerForSubscriptionId()`، ارسال صرفاً با `sendMultipartTextMessage()`، callback مستقل هر part، مدیریت خطا و ممنوعیت MMS fallback است. مجوزهای SMS تا تکمیل جریان Default SMS role و رضایت کاربر به Manifest افزوده نمی‌شوند. | [Issue #25](https://github.com/eblueman/SMS-Center/issues/25)، [Android SmsManager API](https://developer.android.com/reference/android/telephony/SmsManager)، [راهنمای Default handlers](https://developer.android.com/guide/topics/permissions/default-handlers)، [Google Play SMS policy](https://support.google.com/googleplay/android-developer/answer/10208820) | `PLANNED`؛ نیازمندی و معیار پذیرش ثبت شد؛ کد و آزمون اجرایی هنوز وجود ندارد |
