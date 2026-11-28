@@ -1,0 +1,98 @@
+package com.eblueman.smscenter.platform.sms
+
+import android.app.Activity
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+
+/**
+ * App-level seam. Durable, idempotent processing is supplied by the persistence
+ * layer in the follow-up work; the receiver never logs or stores message data.
+ */
+interface SmsSentCallbackConsumer {
+    fun onSmsPartSent(event: SmsSentCallbackEvent)
+}
+
+/**
+ * Creates an explicit, immutable, one-shot PendingIntent with identity tied to
+ * both operationId and partIndex. Extras alone are deliberately not identity.
+ */
+class AndroidSmsSentPendingIntentFactory(
+    private val context: Context
+) {
+    fun create(
+        operationId: String,
+        partIndex: Int,
+        subscriptionId: Int
+    ): PendingIntent {
+        require(SmsSentCallbackContract.isValidOperationId(operationId))
+        require(partIndex >= 0)
+        require(subscriptionId >= 0)
+
+        val callbackIntent = Intent(context, SmsSentCallbackReceiver::class.java).apply {
+            action = SmsSentCallbackContract.ACTION_PART_SENT
+            data = Uri.Builder()
+                .scheme("smscenter")
+                .authority("sent")
+                .appendPath(operationId)
+                .appendPath(partIndex.toString())
+                .build()
+            putExtra(SmsSentCallbackContract.EXTRA_SCHEMA_VERSION, SmsSentCallbackContract.SCHEMA_VERSION)
+            putExtra(SmsSentCallbackContract.EXTRA_OPERATION_ID, operationId)
+            putExtra(SmsSentCallbackContract.EXTRA_PART_INDEX, partIndex)
+            putExtra(SmsSentCallbackContract.EXTRA_SUBSCRIPTION_ID, subscriptionId)
+        }
+
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT
+        return PendingIntent.getBroadcast(context, partIndex, callbackIntent, flags)
+    }
+}
+
+/**
+ * Receives only explicit app-internal sent callbacks. The application must
+ * implement SmsSentCallbackConsumer to hand events to its durable repository.
+ */
+class SmsSentCallbackReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        val event = parseEvent(intent) ?: return
+        val consumer = context.applicationContext as? SmsSentCallbackConsumer ?: return
+        consumer.onSmsPartSent(event)
+    }
+
+    private fun parseEvent(intent: Intent?): SmsSentCallbackEvent? {
+        intent ?: return null
+        if (intent.action != SmsSentCallbackContract.ACTION_PART_SENT) return null
+
+        val version = intent.getIntExtra(SmsSentCallbackContract.EXTRA_SCHEMA_VERSION, -1)
+        if (version != SmsSentCallbackContract.SCHEMA_VERSION) return null
+
+        val operationId = intent.getStringExtra(SmsSentCallbackContract.EXTRA_OPERATION_ID) ?: return null
+        if (!SmsSentCallbackContract.isValidOperationId(operationId)) return null
+
+        val partIndex = intent.getIntExtra(SmsSentCallbackContract.EXTRA_PART_INDEX, -1)
+        val subscriptionId = intent.getIntExtra(SmsSentCallbackContract.EXTRA_SUBSCRIPTION_ID, -1)
+        if (partIndex < 0 || subscriptionId < 0) return null
+
+        val expectedData = Uri.Builder()
+            .scheme("smscenter")
+            .authority("sent")
+            .appendPath(operationId)
+            .appendPath(partIndex.toString())
+            .build()
+        if (intent.data != expectedData) return null
+
+        return if (resultCode == Activity.RESULT_OK) {
+            SmsSentCallbackEvent(
+                operationId, partIndex, subscriptionId,
+                SmsSentCallbackEvent.Result.SENT_TO_NETWORK, null
+            )
+        } else {
+            SmsSentCallbackEvent(
+                operationId, partIndex, subscriptionId,
+                SmsSentCallbackEvent.Result.FAILED, resultCode
+            )
+        }
+    }
+}
