@@ -130,6 +130,18 @@ class RoomMultipartSendOperationRepositoryTest {
     }
 
     @Test
+    fun startupRecoveryReturnsPreviouslyNotDispatchedOperationsForCallbackCleanup() {
+        repository.insertQueued(queuedOperation("cleanup-retry"))
+        repository.markNotDispatched("cleanup-retry")
+
+        val recovered = repository.reconcileInterruptedOperations()
+
+        assertEquals(1, recovered.size)
+        assertEquals("cleanup-retry", recovered.single().operationId)
+        assertEquals(MultipartSendStatus.NOT_DISPATCHED, recovered.single().status)
+    }
+
+    @Test
     fun startupRecoveryTerminalizesQueuedAndReconcilesDispatchingWithoutResend() {
         val name = "sms-center-recovery-test.db"
         context.deleteDatabase(name)
