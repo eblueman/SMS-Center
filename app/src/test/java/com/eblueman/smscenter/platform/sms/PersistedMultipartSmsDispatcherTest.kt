@@ -130,6 +130,33 @@ class PersistedMultipartSmsDispatcherTest {
         assertEquals(0, gateway.dispatchCount)
     }
 
+
+    @Test
+    fun unexpectedPlatformExceptionReturnsAmbiguousOutcomeWithoutRetry() {
+        val events = mutableListOf<String>()
+        val repository = RecordingRepository(events)
+        val gateway = RecordingGateway(events).apply {
+            unexpectedFailure = NullPointerException("injected unexpected platform failure")
+        }
+        val dispatcher = PersistedMultipartSmsDispatcher(
+            repository,
+            SmsMultipartSender(gateway),
+            SmsSentCallbackHandleFactory { _, _, _ -> TestCallbackHandle() }
+        )
+
+        val result = dispatcher.dispatch(
+            "operation-unknown",
+            PreparedMultipartSms(7, "not-persisted", listOf("part-a"))
+        )
+
+        assertEquals(
+            PersistedSmsDispatchResult.OutcomeUnknown("operation-unknown"),
+            result
+        )
+        assertEquals(listOf("insert", "begin", "send"), events)
+        assertEquals(1, gateway.dispatchCount)
+    }
+
     private class TestCallbackHandle : SmsPartSentCallbackHandle
 
     private class RecordingGateway(
@@ -137,6 +164,7 @@ class PersistedMultipartSmsDispatcherTest {
     ) : SmsPlatformGateway {
         var dispatchCount = 0
             private set
+        var unexpectedFailure: RuntimeException? = null
 
         override fun divideMessage(subscriptionId: Int, messageBody: String): List<String> =
             listOf(messageBody)
@@ -149,6 +177,7 @@ class PersistedMultipartSmsDispatcherTest {
         ) {
             events += "send"
             dispatchCount++
+            unexpectedFailure?.let { throw it }
         }
     }
 
