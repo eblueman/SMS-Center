@@ -26,6 +26,17 @@ object MultipartSendStateMachine {
             rejected(SendTransitionRejection.INVALID_STATUS)
         }
 
+    /**
+     * Marks a dispatch whose external outcome can no longer be established
+     * from local state. This transition never authorizes another dispatch.
+     */
+    fun requireReconciliation(operation: MultipartSendOperation): SendTransition =
+        if (operation.status == MultipartSendStatus.DISPATCHING) {
+            applied(operation.copy(status = MultipartSendStatus.RECONCILIATION_REQUIRED))
+        } else {
+            rejected(SendTransitionRejection.INVALID_STATUS)
+        }
+
     fun recordPartSent(
         operation: MultipartSendOperation,
         partIndex: Int
@@ -63,7 +74,10 @@ object MultipartSendStateMachine {
         status: SmsPartStatus,
         failureCode: Int?
     ): SendTransition {
-        if (operation.status != MultipartSendStatus.DISPATCHING) {
+        if (
+            operation.status != MultipartSendStatus.DISPATCHING &&
+            operation.status != MultipartSendStatus.RECONCILIATION_REQUIRED
+        ) {
             return rejected(SendTransitionRejection.INVALID_STATUS)
         }
         if (partIndex !in operation.parts.indices) {
@@ -85,7 +99,11 @@ object MultipartSendStateMachine {
         val anyFailed = updatedParts.any { it.status == SmsPartStatus.FAILED }
 
         val nextStatus = if (!allResolved) {
-            MultipartSendStatus.DISPATCHING
+            if (operation.status == MultipartSendStatus.RECONCILIATION_REQUIRED) {
+                MultipartSendStatus.RECONCILIATION_REQUIRED
+            } else {
+                MultipartSendStatus.DISPATCHING
+            }
         } else {
             when {
                 anySent && anyFailed -> MultipartSendStatus.PARTIALLY_SENT
