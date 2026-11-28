@@ -50,20 +50,21 @@ class InboundSmsDeliverReceiver : BroadcastReceiver() {
         }
 
         val work = Runnable {
-            val resultCode = try {
-                when (host.inboundSmsPipeline.ingest(intent)) {
+            var resultCode = Telephony.Sms.Intents.RESULT_SMS_GENERIC_ERROR
+            try {
+                resultCode = when (host.inboundSmsPipeline.ingest(intent)) {
                     InboundSmsPersistenceResult.INSERTED ->
                         Telephony.Sms.Intents.RESULT_SMS_HANDLED
                     InboundSmsPersistenceResult.DUPLICATE ->
                         Telephony.Sms.Intents.RESULT_SMS_DUPLICATED
                 }
             } catch (_: SecurityException) {
-                Telephony.Sms.Intents.RESULT_SMS_DATABASE_ERROR
+                resultCode = Telephony.Sms.Intents.RESULT_SMS_DATABASE_ERROR
             } catch (_: RuntimeException) {
-                Telephony.Sms.Intents.RESULT_SMS_GENERIC_ERROR
+                resultCode = Telephony.Sms.Intents.RESULT_SMS_GENERIC_ERROR
+            } finally {
+                completion.finish(resultCode)
             }
-
-            completion.finish(resultCode)
         }
 
         try {
