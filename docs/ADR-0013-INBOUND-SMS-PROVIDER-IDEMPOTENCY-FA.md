@@ -1,0 +1,74 @@
+# ADR-0013 — Inbound SMS persistence and duplicate reconciliation
+
+- Status: Proposed for review
+- Date: 2026-11-28
+- Related: Issue #40, PRs #44–#46, ADR-0012
+- Scope: SMS inbox persistence only. This ADR does not complete Default SMS eligibility or inbound MMS.
+
+## Context
+
+The system Telephony SMS Provider is the authoritative SMS inbox. Room currently stores outbound multipart-send state only. Inbound message body/address must not be copied into that database, logs, analytics, or crash metadata merely to implement deduplication.
+
+Android permits applications to write SMS rows to the Telephony Provider only while they are the selected Default SMS application. The app must not attempt provider writes before that role is held.
+
+## Decision
+
+1. Decode the `SMS_DELIVER` Intent through the public `Telephony.Sms.Intents.getMessagesFromIntent` API and convert it to the transient `InboundSmsCommand`.
+2. Verify telephony messaging support and verify `Telephony.Sms.getDefaultSmsPackage(context)` equals this package before reading or writing the system inbox.
+3. Query `Telephony.Sms.Inbox.CONTENT_URI` for an exact match on originating address, reassembled body, receive timestamp, and subscription ID. For an unknown subscription, match only provider rows whose subscription is unknown (negative or null).
+4. If a match exists, return a duplicate outcome and do not insert a second row.
+5. Otherwise insert the message into the official inbox URI with address, body, timestamp, unread/unseen state, inbox type, and the explicit subscription ID. Persist an unknown subscription as `INVALID_SUBSCRIPTION_ID`; never infer a default.
+6. Serialize in-process ingestion through one bounded single-thread executor. Queue saturation is a failure outcome; it must not create unbounded work or block the broadcast thread.
+7. Keep receiver work bounded and call `PendingResult.finish()` exactly once for success, duplicate, decode failure, provider failure, and executor rejection.
+8. Do not add a Room ingestion ledger in this phase. The Telephony Provider already contains the canonical message row and supports reconciliation after process death. A second local store would add another non-atomic write boundary and duplicate sensitive metadata without providing an atomic transaction.
+
+## Crash and duplicate semantics
+
+The provider query and insert are separate operations; Android exposes no transaction spanning arbitrary provider reads and writes. This design therefore does **not** claim exactly-once delivery.
+
+- Crash before insert: a later broadcast can retry; no row exists.
+- Crash after insert but before receiver completion: a later delivery can find the exact provider row and return duplicate.
+- Provider query failure: fail closed; do not insert because duplicate state is unknown.
+- Provider insert failure: surface a persistence failure; do not report handled.
+- Concurrent same-process deliveries: the application-scoped serial executor and synchronized writer prevent two local workers from racing through query/insert simultaneously.
+- External provider mutation or unusual carrier/OEM timestamp rewriting may defeat exact matching. This is a reconciliation limitation and must be tested on supported devices; no exactly-once guarantee is made.
+
+## Privacy and operational constraints
+
+- Address and body are passed transiently to the provider and query arguments only.
+- No body, sender, OTP, PDU, contact name, or content-derived digest is written to logs or analytics.
+- No local body/address mirror or content-derived identifier is created.
+- Provider exceptions are mapped to coarse result codes; exception text and message content are not logged.
+- Provider write remains blocked unless the app is the current Default SMS handler.
+
+## Current implementation boundary
+
+The current pipeline and writer are application-composed but the receiver is deliberately not declared in the production Manifest. This avoids exposing an incomplete SMS/MMS Default SMS handler before the coordinated #38/#42 eligibility bundle is complete.
+
+Not yet implemented or accepted:
+- User-visible conversation/notification state after provider persistence.
+- Provider instrumentation with the app actually selected as Default SMS on a telephony-capable emulator/device.
+- Valid 3GPP and 3GPP2 PDU fixture coverage and end-to-end broadcast delivery.
+- Physical SIM and dual-SIM validation.
+- Inbound MMS/WAP Push.
+
+## Acceptance tests
+
+- A current Default SMS app can insert a row into `Telephony.Sms.Inbox.CONTENT_URI`.
+- A non-default app is rejected before provider access.
+- A duplicate exact match is not inserted again.
+- A message with a different explicit subscription ID is not treated as a duplicate.
+- Unknown subscription remains unknown and never falls back to the default subscription.
+- Query failure does not proceed to insert.
+- Insert returning null or throwing is surfaced as failure.
+- Process death after provider insert followed by redelivery is reconciled by provider query.
+- PendingResult completion callback is attempted exactly once across all terminal paths.
+- No SMS content or identifying metadata is emitted to logs or crash metadata.
+- Instrumentation must actually execute; skipped/compile-only does not count as PASS.
+
+## Official Android references
+
+- Telephony provider and Default SMS requirements: https://developer.android.com/reference/android/provider/Telephony
+- SMS inbox table: https://developer.android.com/reference/android/provider/Telephony.Sms.Inbox
+- SMS message columns: https://developer.android.com/reference/android/provider/Telephony.Sms
+- PDU decoding API: https://developer.android.com/reference/android/provider/Telephony.Sms.Intents#getMessagesFromIntent(android.content.Intent)
