@@ -161,24 +161,45 @@ class RoomMultipartSendOperationRepository(
         }
     })
 
-    override fun reconcileInterruptedDispatches(): List<MultipartSendOperation> =
+    override fun reconcileInterruptedOperations(): List<MultipartSendOperation> =
         database.runInTransaction(Callable {
-            dao.findOperationsByStatus(MultipartSendStatus.DISPATCHING.name).mapNotNull { entity ->
-                val current = load(entity.operationId) ?: return@mapNotNull null
-                when (val transition = MultipartSendStateMachine.requireReconciliation(current)) {
-                    is SendTransition.Rejected -> null
-                    is SendTransition.Applied -> {
-                        check(
-                            dao.updateOperationStatus(
-                                entity.operationId,
-                                transition.operation.status.name,
-                                nowEpochMillis()
-                            ) == 1
-                        ) { "Expected exactly one interrupted operation row to be reconciled." }
-                        transition.operation
+            val notDispatched = dao.findOperationsByStatus(MultipartSendStatus.QUEUED.name)
+                .mapNotNull { entity ->
+                    val current = load(entity.operationId) ?: return@mapNotNull null
+                    when (val transition = MultipartSendStateMachine.markNotDispatched(current)) {
+                        is SendTransition.Rejected -> null
+                        is SendTransition.Applied -> {
+                            check(
+                                dao.updateOperationStatus(
+                                    entity.operationId,
+                                    transition.operation.status.name,
+                                    nowEpochMillis()
+                                ) == 1
+                            ) { "Expected exactly one queued operation row to be terminalized." }
+                            transition.operation
+                        }
                     }
                 }
-            }
+
+            val reconciliationRequired =
+                dao.findOperationsByStatus(MultipartSendStatus.DISPATCHING.name).mapNotNull { entity ->
+                    val current = load(entity.operationId) ?: return@mapNotNull null
+                    when (val transition = MultipartSendStateMachine.requireReconciliation(current)) {
+                        is SendTransition.Rejected -> null
+                        is SendTransition.Applied -> {
+                            check(
+                                dao.updateOperationStatus(
+                                    entity.operationId,
+                                    transition.operation.status.name,
+                                    nowEpochMillis()
+                                ) == 1
+                            ) { "Expected exactly one interrupted operation row to be reconciled." }
+                            transition.operation
+                        }
+                    }
+                }
+
+            notDispatched + reconciliationRequired
         })
 
     override fun find(operationId: String): MultipartSendOperation? =
