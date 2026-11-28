@@ -195,7 +195,9 @@ class PersistedMultipartSmsDispatcherTest {
         assertEquals(0, gateway.dispatchCount)
     }
 
-    private class TestCallbackHandle : SmsPartSentCallbackHandle
+    private class TestCallbackHandle : SmsPartSentCallbackHandle {
+        override fun cancel() = Unit
+    }
 
     private class RecordingGateway(
         private val events: MutableList<String>
@@ -231,6 +233,20 @@ class PersistedMultipartSmsDispatcherTest {
             val result = insertResult ?: RepositoryMutation.Applied(operation)
             if (result is RepositoryMutation.Applied) this.operation = result.operation
             return result
+        }
+
+        override fun markNotDispatched(operationId: String): RepositoryMutation {
+            events += "not-dispatched"
+            val current = operation ?: return RepositoryMutation.NotFound
+            val transition = MultipartSendStateMachine.markNotDispatched(current)
+            return when (transition) {
+                is com.eblueman.smscenter.domain.send.SendTransition.Applied -> {
+                    operation = transition.operation
+                    RepositoryMutation.Applied(transition.operation)
+                }
+                is com.eblueman.smscenter.domain.send.SendTransition.Rejected ->
+                    RepositoryMutation.Rejected(RepositoryRejection.INVALID_OPERATION_STATUS)
+            }
         }
 
         override fun beginDispatch(operationId: String): RepositoryMutation {
