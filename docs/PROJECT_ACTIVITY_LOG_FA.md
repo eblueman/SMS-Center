@@ -301,3 +301,10 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub و منابع | وضعیت |
 |---|---|---|---|
 | ACT-054 | ADR-0006 برای مرزبندی adapter، SMS-only dispatch، نقش پیش‌فرض و بدهی callback/persistence ثبت شد. پس از بازبینی مستندات جاری Android، انتخاب SmsManager به API جدید `createForSubscriptionId()` در API 31+ منتقل شد و مسیر سازگار قدیمی فقط برای API 26–30 نگه داشته شد؛ snapshot قطعات نیز در برابر cast/mutation سخت‌سازی و تست مربوط افزوده شد. | [ADR-0006](https://github.com/eblueman/SMS-Center/blob/feat/android-multipart-sms-adapter/docs/ADR-0006-ANDROID-MULTIPART-SMS-ADAPTER-FA.md)، [PR #26](https://github.com/eblueman/SMS-Center/pull/26)، Android API reference: https://developer.android.com/reference/android/telephony/SmsManager | ADR: Proposed؛ کد اصلاح شد؛ CI Run #36 هنوز در حال اجرا در آخرین بازبینی بود |
+
+
+### 2026-11-28 — پیگیری اجرای CI آداپتر و اصلاح وضعیت Run
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-055 | Run #36 که روی commit میانی اجرا شده بود، در اثر به‌روزرسانی branch و اجرای جدید لغو شد؛ این لغو به‌عنوان شکست Build تفسیر نمی‌شود. Run #37 روی head فعلی PR #26 یعنی `9f7dbd973cd21da2130aac4354e499db20836c83` آغاز شد. در آخرین بازبینی، SDK setup و Wrapper checksum موفق بودند، task اصلی Gradle در حال اجرا بود و instrumentation به‌دلیل نبود self-hosted KVM runner skipped ماند. | [Run #36](https://github.com/eblueman/SMS-Center/actions/runs/46098900378)، [Run #37](https://github.com/eblueman/SMS-Center/actions/runs/46098943125)، [PR #26](https://github.com/eblueman/SMS-Center/pull/26) | CI: IN_PROGRESS؛ هیچ نتیجه نهایی Build/test برای PR #26 ادعا نمی‌شود |
