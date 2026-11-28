@@ -88,7 +88,7 @@ class PersistedMultipartSmsDispatcherTest {
     }
 
     @Test
-    fun callbackHandlePreparationFailureDoesNotPersistOrDispatch() {
+    fun callbackHandlePreparationFailureTerminalizesQueuedOperationAndDoesNotDispatch() {
         val events = mutableListOf<String>()
         val repository = RecordingRepository(events)
         val gateway = RecordingGateway(events)
