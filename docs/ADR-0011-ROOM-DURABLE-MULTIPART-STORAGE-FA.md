@@ -32,7 +32,7 @@
 - callback تکراری یکسان no-op و callback متعارض رد می‌شود.
 - callback دیررس می‌تواند part unresolved را در وضعیت reconciliation حل کند.
 - عملیات QUEUED باقی‌مانده پس از process death به NOT_DISPATCHED تبدیل می‌شود؛ چون قرارداد اجازه فراخوانی SmsManager را پیش از commit وضعیت DISPATCHING نمی‌دهد. این وضعیت terminal است و beginDispatch/callback را نمی‌پذیرد.
-- startup recovery باید پیش از فعال شدن dispatchهای جدید اجرا شود؛ عملیات بازیابی هرگز به صف ارسال مجدد وارد نمی‌شود.
+- startup recovery باید پیش از فعال شدن dispatchهای جدید اجرا شود؛ dispatcher تا دریافت readiness موفق، درخواست ارسال را بدون انتظار مسدودکننده رد می‌کند. شکست recovery readiness را غیرفعال نگه می‌دارد و عملیات بازیابی هرگز به صف ارسال مجدد وارد نمی‌شود.
 - تراکنش SQLite و اثر خارجی SmsManager/network یک تراکنش مشترک نیستند؛ Exactly-once قابل تضمین نیست.
 - crash پس از ثبت DISPATCHING ممکن است قبل یا بعد از فراخوانی framework رخ داده باشد؛ وضعیت باید مبهم بماند.
 - هیچ migration مخرب یا fallback به destructive migration مجاز نیست.
@@ -50,7 +50,7 @@
 
 ## وضعیت پیاده‌سازی recovery
 
-در تغییر تکمیلی PR بعدی، وضعیت دامنه NOT_DISPATCHED و transition امن QUEUED → NOT_DISPATCHED اضافه شده است. پیاده‌سازی Room در یک transaction، QUEUEDها را terminalize و DISPATCHINGها را reconcile می‌کند. این تغییر هنوز نیازمند اجرای واقعی instrumentation روی emulator است. فراخواننده باید startup recovery را قبل از پذیرش dispatch جدید serialize کند.
+در تغییر تکمیلی PR بعدی، وضعیت دامنه NOT_DISPATCHED و transition امن QUEUED → NOT_DISPATCHED اضافه شده است. پیاده‌سازی Room در یک transaction، QUEUEDها را terminalize و DISPATCHINGها را reconcile می‌کند. این تغییر هنوز نیازمند اجرای واقعی instrumentation روی emulator است. `SmsCenterApplication` فقط پس از commit موفق recovery، readiness را فعال می‌کند. `PersistedMultipartSmsDispatcher` این readiness را پیش از آماده‌سازی callbackها و هرگونه persistence بررسی می‌کند؛ در حالت not-ready هیچ ذخیره‌سازی یا فراخوانی SmsManager انجام نمی‌شود. این بررسی غیرمسدودکننده است و dispatch را روی main thread منتظر I/O نمی‌گذارد.
 
 ## پیامدها
 
