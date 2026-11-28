@@ -9,8 +9,9 @@ class PreparedMultipartSms internal constructor(
     val destinationAddress: String,
     parts: List<String>
 ) {
-    val parts: List<String> = parts.toList()
-    val partCount: Int get() = parts.size
+    private val partSnapshot: List<String> = parts.toList()
+    val parts: List<String> get() = partSnapshot.toList()
+    val partCount: Int get() = partSnapshot.size
 
     override fun toString(): String =
         "PreparedMultipartSms(subscriptionId=$subscriptionId, partCount=$partCount)"
