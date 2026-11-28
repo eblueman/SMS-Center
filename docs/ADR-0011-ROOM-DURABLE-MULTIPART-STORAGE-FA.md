@@ -29,6 +29,9 @@
 
 - Applied فقط پس از بازگشت موفق transaction گزارش می‌شود.
 - شکست درج یا transition پایدار، dispatch را متوقف می‌کند.
+- درج QUEUED پیش از ایجاد PendingIntent انجام می‌شود؛ در نتیجه هر callback reservation بالقوه به یک operation پایدار قابل بازیابی متصل است.
+- اگر آماده‌سازی callback یا ثبت DISPATCHING شکست بخورد، PendingIntentهای ساخته‌شده لغو و QUEUED به NOT_DISPATCHED منتقل می‌شود.
+- در startup recovery، برای هر عملیات NOT_DISPATCHED، PendingIntentهای موجود با هویت دقیق و بدون ساخت توکن جدید (`FLAG_NO_CREATE`) پاک‌سازی می‌شوند. عملیات DISPATCHING پاک‌سازی نمی‌شود، چون ممکن است framework ارسال را پذیرفته باشد.
 - callback تکراری یکسان no-op و callback متعارض رد می‌شود.
 - callback دیررس می‌تواند part unresolved را در وضعیت reconciliation حل کند.
 - عملیات QUEUED باقی‌مانده پس از process death به NOT_DISPATCHED تبدیل می‌شود؛ چون قرارداد اجازه فراخوانی SmsManager را پیش از commit وضعیت DISPATCHING نمی‌دهد. این وضعیت terminal است و beginDispatch/callback را نمی‌پذیرد.
@@ -44,13 +47,15 @@
 - آزمون process recreation با database file-backed.
 - آزمون startup recovery برای هر دو حالت QUEUED و DISPATCHING، و اثبات عدم امکان beginDispatch مجدد.
 - آزمون process recreation با یک عملیات QUEUED باقی‌مانده که باید NOT_DISPATCHED شود.
+- آزمون لغو PendingIntent فقط در صورت وجود و با هویت دقیق operation/part.
+- آزمون ترتیب پایدارسازی QUEUED پیش از ساخت callback و پاک‌سازی callbackهای نیمه‌آماده در شکست.
 - آزمون orchestration که ثابت کند شکست commit باعث عدم فراخوانی SmsManager می‌شود.
 - اجرای build، lint، JVM tests و compile شدن instrumentation در CI.
 - آزمون instrumentation فقط زمانی PASS است که روی emulator/runner واقعی اجرا شود؛ skipped به‌عنوان PASS گزارش نمی‌شود.
 
 ## وضعیت پیاده‌سازی recovery
 
-در تغییر تکمیلی PR بعدی، وضعیت دامنه NOT_DISPATCHED و transition امن QUEUED → NOT_DISPATCHED اضافه شده است. پیاده‌سازی Room در یک transaction، QUEUEDها را terminalize و DISPATCHINGها را reconcile می‌کند. این تغییر هنوز نیازمند اجرای واقعی instrumentation روی emulator است. `SmsCenterApplication` فقط پس از commit موفق recovery، readiness را فعال می‌کند. `PersistedMultipartSmsDispatcher` این readiness را پیش از آماده‌سازی callbackها و هرگونه persistence بررسی می‌کند؛ در حالت not-ready هیچ ذخیره‌سازی یا فراخوانی SmsManager انجام نمی‌شود. این بررسی غیرمسدودکننده است و dispatch را روی main thread منتظر I/O نمی‌گذارد.
+در تغییر تکمیلی PR بعدی، وضعیت دامنه NOT_DISPATCHED و transition امن QUEUED → NOT_DISPATCHED اضافه شده است. پیاده‌سازی Room در یک transaction، QUEUEDها را terminalize و DISPATCHINGها را reconcile می‌کند. این تغییر هنوز نیازمند اجرای واقعی instrumentation روی emulator است. `SmsCenterApplication` فقط پس از commit موفق recovery، readiness را فعال می‌کند. `PersistedMultipartSmsDispatcher` این readiness را پیش از هرگونه persistence یا آماده‌سازی callback بررسی می‌کند؛ در حالت not-ready هیچ ذخیره‌سازی یا فراخوانی SmsManager انجام نمی‌شود. پس از readiness، ابتدا QUEUED به‌صورت durable ثبت می‌شود و سپس PendingIntentها ساخته می‌شوند. شکست آماده‌سازی، callbackهای ساخته‌شده را لغو و operation را NOT_DISPATCHED می‌کند. recovery نیز PendingIntentهای باقی‌مانده برای عملیات NOT_DISPATCHED را با FLAG_NO_CREATE پاک‌سازی می‌کند. این بررسی غیرمسدودکننده است و dispatch را روی main thread منتظر I/O نمی‌گذارد.
 
 ## پیامدها
 
