@@ -50,6 +50,31 @@ class MultipartSendStateMachineTest {
     }
 
     @Test
+    fun abandonedQueuedOperationIsTerminalAndCannotDispatch() {
+        val queued = applied(MultipartSendStateMachine.queue(operation()))
+        val abandoned = applied(MultipartSendStateMachine.markNotDispatched(queued))
+
+        assertEquals(MultipartSendStatus.NOT_DISPATCHED, abandoned.status)
+        assertTrue(abandoned.parts.all { it.status == SmsPartStatus.PENDING })
+        assertEquals(
+            SendTransition.Rejected(SendTransitionRejection.INVALID_STATUS),
+            MultipartSendStateMachine.startDispatch(abandoned)
+        )
+        assertEquals(
+            SendTransition.Rejected(SendTransitionRejection.INVALID_STATUS),
+            MultipartSendStateMachine.recordPartSent(abandoned, 0)
+        )
+    }
+
+    @Test
+    fun onlyQueuedOperationsCanBeMarkedNotDispatched() {
+        assertEquals(
+            SendTransition.Rejected(SendTransitionRejection.INVALID_STATUS),
+            MultipartSendStateMachine.markNotDispatched(dispatchingOperation())
+        )
+    }
+
+    @Test
     fun allPartsSentMeansSentToNetworkNotDelivered() {
         val dispatching = dispatchingOperation()
         val afterFirst = applied(MultipartSendStateMachine.recordPartSent(dispatching, 0))
