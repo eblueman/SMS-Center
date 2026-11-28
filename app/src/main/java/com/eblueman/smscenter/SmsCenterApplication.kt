@@ -17,9 +17,6 @@ import com.eblueman.smscenter.platform.sms.inbound.InboundSmsIngestionPipeline
 import com.eblueman.smscenter.platform.sms.inbound.InboundSmsReceiverHost
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
-import java.util.concurrent.SynchronousQueue
-import java.util.concurrent.ThreadPoolExecutor
-import java.util.concurrent.TimeUnit
 
 class SmsCenterApplication : Application(), SmsSentCallbackConsumer, DispatchReadiness,
     InboundSmsReceiverHost {
@@ -32,15 +29,7 @@ class SmsCenterApplication : Application(), SmsSentCallbackConsumer, DispatchRea
      * No waiting queue: an occupied receiver worker rejects a new delivery
      * immediately rather than allowing goAsync() to expire while waiting.
      */
-    private val inboundSmsIoExecutor = ThreadPoolExecutor(
-        1,
-        1,
-        0L,
-        TimeUnit.MILLISECONDS,
-        SynchronousQueue()
-    ) { task ->
-        Thread(task, "sms-center-inbound-io").apply { isDaemon = true }
-    }
+    private val inboundSmsIoExecutor = createInboundSmsExecutor()
 
     override val inboundSmsExecutor: Executor
         get() = inboundSmsIoExecutor
