@@ -101,6 +101,20 @@ class SmsMultipartSenderTest {
     }
 
     @Test
+    fun preparedPartsGetterReturnsDetachedSnapshot() {
+        val operation = (
+            SmsMultipartSender(FakeGateway(listOf("one", "two")))
+                .prepare(5, "+491234", "body") as SmsPreparationResult.Ready
+            ).operation
+
+        @Suppress("UNCHECKED_CAST")
+        val exposed = operation.parts as MutableList<String>
+        exposed[0] = "tampered"
+
+        assertEquals(listOf("one", "two"), operation.parts)
+    }
+
+    @Test
     fun preparedOperationStringDoesNotExposeDestinationOrMessageParts() {
         val operation = (
             SmsMultipartSender(FakeGateway(listOf("secret-body")))
