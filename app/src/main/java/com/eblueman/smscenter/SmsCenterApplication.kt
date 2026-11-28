@@ -13,7 +13,6 @@ import com.eblueman.smscenter.platform.sms.SmsSentCallbackConsumer
 import com.eblueman.smscenter.platform.sms.SmsSentCallbackEvent
 import com.eblueman.smscenter.platform.sms.inbound.AndroidInboundSmsPduDecoder
 import com.eblueman.smscenter.platform.sms.inbound.AndroidTelephonySmsInboxWriter
-import com.eblueman.smscenter.platform.sms.inbound.InboundSmsDeliverReceiver
 import com.eblueman.smscenter.platform.sms.inbound.InboundSmsIngestionPipeline
 import com.eblueman.smscenter.platform.sms.inbound.InboundSmsReceiverHost
 import java.util.concurrent.ArrayBlockingQueue
