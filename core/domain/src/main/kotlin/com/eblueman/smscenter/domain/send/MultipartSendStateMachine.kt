@@ -27,6 +27,19 @@ object MultipartSendStateMachine {
         }
 
     /**
+     * A QUEUED operation is known not to have crossed the SmsManager boundary:
+     * the dispatcher is forbidden to call the platform until DISPATCHING has
+     * been durably committed. This transition is terminal and never authorizes
+     * a retry or a later dispatch.
+     */
+    fun markNotDispatched(operation: MultipartSendOperation): SendTransition =
+        if (operation.status == MultipartSendStatus.QUEUED) {
+            applied(operation.copy(status = MultipartSendStatus.NOT_DISPATCHED))
+        } else {
+            rejected(SendTransitionRejection.INVALID_STATUS)
+        }
+
+    /**
      * Marks a dispatch whose external outcome can no longer be established
      * from local state. This transition never authorizes another dispatch.
      */
