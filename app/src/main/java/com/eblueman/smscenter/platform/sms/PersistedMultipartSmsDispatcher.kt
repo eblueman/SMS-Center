@@ -14,10 +14,13 @@ sealed interface PersistedSmsDispatchResult {
     data class AcceptedByPlatform(val operationId: String) : PersistedSmsDispatchResult
     data class NotDispatched(val reason: Reason) : PersistedSmsDispatchResult
     data class PlatformOutcome(val result: SmsDispatchResult) : PersistedSmsDispatchResult
+    data class OutcomeUnknown(val operationId: String) : PersistedSmsDispatchResult
 
     enum class Reason {
         INVALID_OPERATION_ID,
         CALLBACK_PREPARATION_FAILED,
+        INVALID_CALLBACK_SET,
+        INVALID_PREPARED_OPERATION,
         QUEUE_PERSISTENCE_FAILED,
         DISPATCH_STATE_PERSISTENCE_FAILED,
         INVALID_DOMAIN_TRANSITION
@@ -47,6 +50,12 @@ class PersistedMultipartSmsDispatcher(
             )
         }
 
+        if (prepared.subscriptionId < 0 || prepared.partCount <= 0) {
+            return PersistedSmsDispatchResult.NotDispatched(
+                PersistedSmsDispatchResult.Reason.INVALID_PREPARED_OPERATION
+            )
+        }
+
         val callbacks = try {
             List(prepared.partCount) { index ->
                 callbackFactory.create(operationId, index, prepared.subscriptionId)
@@ -54,6 +63,11 @@ class PersistedMultipartSmsDispatcher(
         } catch (_: RuntimeException) {
             return PersistedSmsDispatchResult.NotDispatched(
                 PersistedSmsDispatchResult.Reason.CALLBACK_PREPARATION_FAILED
+            )
+        }
+        if (callbacks.size != prepared.partCount || callbacks.toSet().size != callbacks.size) {
+            return PersistedSmsDispatchResult.NotDispatched(
+                PersistedSmsDispatchResult.Reason.INVALID_CALLBACK_SET
             )
         }
 
@@ -98,7 +112,13 @@ class PersistedMultipartSmsDispatcher(
             )
         }
 
-        val result = sender.dispatch(prepared, callbacks)
+        val result = try {
+            sender.dispatch(prepared, callbacks)
+        } catch (_: RuntimeException) {
+            // DISPATCHING is durable; an unexpected platform exception is ambiguous.
+            // Never retry automatically because the framework may have accepted the request.
+            return PersistedSmsDispatchResult.OutcomeUnknown(operationId)
+        }
         return if (result == SmsDispatchResult.AcceptedByPlatform) {
             PersistedSmsDispatchResult.AcceptedByPlatform(operationId)
         } else {
