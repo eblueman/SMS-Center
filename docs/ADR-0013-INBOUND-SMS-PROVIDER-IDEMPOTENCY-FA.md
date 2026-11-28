@@ -18,7 +18,7 @@ Android permits applications to write SMS rows to the Telephony Provider only wh
 3. Query `Telephony.Sms.Inbox.CONTENT_URI` for an exact match on originating address, reassembled body, receive timestamp, and subscription ID. For an unknown subscription, match only provider rows whose subscription is unknown (negative or null).
 4. If a match exists, return a duplicate outcome and do not insert a second row.
 5. Otherwise insert the message into the official inbox URI with address, body, timestamp, unread/unseen state, inbox type, and the explicit subscription ID. Persist an unknown subscription as `INVALID_SUBSCRIPTION_ID`; never infer a default.
-6. Serialize in-process ingestion through one bounded single-thread executor. Queue saturation is a failure outcome; it must not create unbounded work or block the broadcast thread.
+6. Serialize in-process ingestion through one single-thread executor backed by a SynchronousQueue (no waiting backlog). If the worker is busy, reject the new delivery immediately so its goAsync PendingResult does not sit in a queue consuming the broadcast execution budget. The active provider operation must remain short; BroadcastReceiver.goAsync still has a system execution deadline.
 7. Keep receiver work bounded and call `PendingResult.finish()` exactly once for success, duplicate, decode failure, provider failure, and executor rejection.
 8. Do not add a Room ingestion ledger in this phase. The Telephony Provider already contains the canonical message row and supports reconciliation after process death. A second local store would add another non-atomic write boundary and duplicate sensitive metadata without providing an atomic transaction.
 
@@ -30,7 +30,7 @@ The provider query and insert are separate operations; Android exposes no transa
 - Crash after insert but before receiver completion: a later delivery can find the exact provider row and return duplicate.
 - Provider query failure: fail closed; do not insert because duplicate state is unknown.
 - Provider insert failure: surface a persistence failure; do not report handled.
-- Concurrent same-process deliveries: the application-scoped serial executor and synchronized writer prevent two local workers from racing through query/insert simultaneously.
+- Concurrent same-process deliveries: the application-scoped single-worker executor and synchronized writer prevent two local workers from racing through query/insert simultaneously. A concurrent delivery while the worker is busy is rejected immediately and must be handled by the platform's subsequent delivery/retry behavior; the app does not launch an automatic SMS send or re-dispatch.
 - External provider mutation or unusual carrier/OEM timestamp rewriting may defeat exact matching. This is a reconciliation limitation and must be tested on supported devices; no exactly-once guarantee is made.
 
 ## Privacy and operational constraints
