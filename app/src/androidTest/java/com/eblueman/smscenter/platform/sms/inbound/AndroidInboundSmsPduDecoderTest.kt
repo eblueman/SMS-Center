@@ -4,6 +4,8 @@ import android.content.Intent
 import android.provider.Telephony
 import android.telephony.SmsMessage
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,6 +67,29 @@ class AndroidInboundSmsPduDecoderTest {
         assertThrows(IllegalArgumentException::class.java) {
             decoder.decode(intent)
         }
+    }
+
+    @Test
+    fun readsOptionalLongSubscriptionExtraFromSmsDeliver() {
+        val intent = Intent(Telephony.Sms.Intents.SMS_DELIVER_ACTION)
+            .putExtra("subscription", 17L)
+
+        assertEquals(17, extractInboundSubscriptionId(intent))
+    }
+
+    @Test
+    fun missingOrInvalidSubscriptionRemainsUnknown() {
+        assertNull(extractInboundSubscriptionId(Intent()))
+        assertNull(
+            extractInboundSubscriptionId(
+                Intent().putExtra("subscription", -1L)
+            )
+        )
+        assertNull(
+            extractInboundSubscriptionId(
+                Intent().putExtra("subscription", Int.MAX_VALUE.toLong() + 1L)
+            )
+        )
     }
 
     private fun smsDeliverIntent(format: String) =
