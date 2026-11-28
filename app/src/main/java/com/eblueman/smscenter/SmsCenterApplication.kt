@@ -15,9 +15,9 @@ import com.eblueman.smscenter.platform.sms.inbound.AndroidInboundSmsPduDecoder
 import com.eblueman.smscenter.platform.sms.inbound.AndroidTelephonySmsInboxWriter
 import com.eblueman.smscenter.platform.sms.inbound.InboundSmsIngestionPipeline
 import com.eblueman.smscenter.platform.sms.inbound.InboundSmsReceiverHost
-import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
@@ -28,12 +28,16 @@ class SmsCenterApplication : Application(), SmsSentCallbackConsumer, DispatchRea
         Thread(task, "sms-center-callback-io").apply { isDaemon = true }
     }
 
+    /**
+     * No waiting queue: an occupied receiver worker rejects a new delivery
+     * immediately rather than allowing goAsync() to expire while waiting.
+     */
     private val inboundSmsIoExecutor = ThreadPoolExecutor(
         1,
         1,
         0L,
         TimeUnit.MILLISECONDS,
-        ArrayBlockingQueue(8)
+        SynchronousQueue()
     ) { task ->
         Thread(task, "sms-center-inbound-io").apply { isDaemon = true }
     }
