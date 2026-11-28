@@ -59,7 +59,9 @@ class InboundSmsDeliverReceiver : BroadcastReceiver() {
                         Telephony.Sms.Intents.RESULT_SMS_DUPLICATED
                 }
             } catch (_: SecurityException) {
-                resultCode = Telephony.Sms.Intents.RESULT_SMS_DATABASE_ERROR
+                // RESULT_SMS_DATABASE_ERROR is documented for SMS_REJECTED_ACTION;
+                // this SMS_DELIVER receiver reports a generic processing failure.
+                resultCode = Telephony.Sms.Intents.RESULT_SMS_GENERIC_ERROR
             } catch (_: RuntimeException) {
                 resultCode = Telephony.Sms.Intents.RESULT_SMS_GENERIC_ERROR
             } finally {
