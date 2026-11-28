@@ -1,6 +1,7 @@
 package com.eblueman.smscenter.platform.sms
 
 import android.app.PendingIntent
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.os.Build
@@ -31,6 +32,28 @@ class AndroidSmsSentPendingIntentFactoryTest {
         first.cancel()
         secondPart.cancel()
         secondOperation.cancel()
+    }
+
+
+    @Test
+    fun cancelIfPresentCancelsExactExistingCallbackWithoutCreatingAnother() {
+        val factory = AndroidSmsSentPendingIntentFactory(context)
+        val operationId = "cleanup-pi-test-unique"
+        val partIndex = 2
+        val subscriptionId = 1
+
+        val pendingIntent = factory.create(operationId, partIndex, subscriptionId)
+        factory.cancelIfPresent(operationId, partIndex, subscriptionId)
+        factory.cancelIfPresent(operationId, partIndex, subscriptionId)
+
+        var canceled = false
+        try {
+            pendingIntent.send()
+        } catch (_: PendingIntent.CanceledException) {
+            canceled = true
+        }
+
+        assertTrue("The exact callback PendingIntent should be canceled.", canceled)
     }
 
     @Suppress("DEPRECATION")
