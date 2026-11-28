@@ -106,3 +106,40 @@ Manifest فعلی فقط Activity لانچر و receiver داخلی callback ا�
 ## پیامدها
 
 این تصمیم احتمال درخواست زودهنگام نقش و انتشار غیرمنطبق را حذف می‌کند، اما مسیر دریافت را به یک کار معماری واقعی و چندمرحله‌ای تبدیل می‌کند. تا زمانی که MMS ورودی و چهار مؤلفه role به‌طور واقعی کار نکنند، قابلیت Default SMS در وضعیت Planned/Blocked باقی می‌ماند. Issue #37 ارسال UIمحور تا آماده‌شدن پیش‌نیازهای #38 شروع نمی‌شود.
+
+
+## اصلاحیهٔ مستندات پلتفرم — 2026-11-28
+
+بازبینی API referenceهای رسمی، جزئیات زیر را روشن کرد و این موارد بر هر عبارت کلی‌تر در بخش‌های قبلی اولویت دارند:
+
+### ماتریس مجوز دریافت
+
+| مسیر | مجوزی که برای دریافت لازم است | permission محافظتی receiver |
+|---|---|---|
+| `SMS_DELIVER` | `RECEIVE_SMS` | `BROADCAST_SMS` |
+| `WAP_PUSH_DELIVER` برای MMS | `RECEIVE_MMS` یا `RECEIVE_WAP_PUSH` مطابق نوع WAP Push | `BROADCAST_WAP_PUSH` |
+
+permission محافظتی روی receiver، مجوز runtime برنامه نیست. مجوزهای `RECEIVE_SMS` و `RECEIVE_MMS`/`RECEIVE_WAP_PUSH` باید در چارچوب role eligibility و سیاست Google Play مدیریت شوند. این جدول مجوزهای لازم را مستند می‌کند و به معنی مجاز بودن افزودن آن‌ها پیش از آماده‌شدن قابلیت نیست.
+
+### دریافت MMS با API رسمی Android
+
+- Android API عمومی `SmsManager.downloadMultimediaMessage(context, locationUrl, contentUri, configOverrides, downloadedIntent)` را از API 21 ارائه می‌کند. بنابراین ADR نباید فرض کند که برنامه الزاماً باید خودش کلاینت HTTP/MMSC را از صفر بسازد.
+- برای dual-SIM، از `SmsManager` متصل به subscription صریح استفاده شود: در API 31+، `context.getSystemService(SmsManager::class.java).createForSubscriptionId(subId)`؛ در API 22 تا 30، API سازگار `SmsManager.getSmsManagerForSubscriptionId(subId)` (deprecated از API 31) بررسی شود. استفاده از `SmsManager.getDefault()` در دستگاه چندسیم‌کارته، وقتی default subscription مشخص نیست، می‌تواند دانلود را شکست دهد.
+- `locationUrl` از دادهٔ WAP Push باید به‌عنوان ورودی غیرقابل‌اعتماد تلقی شود؛ scheme/host/طول/ساختار آن اعتبارسنجی شود و نباید به URL دلخواه یا مسیر خروج داده تبدیل شود.
+- `contentUri` باید به مقصد امن و موقت تحت کنترل برنامه اشاره کند؛ مجوزها، lifecycle فایل، پاک‌سازی فایل ناقص و انتقال امن محتوای دریافت‌شده باید مشخص شوند.
+- نتیجهٔ دانلود از PendingIntent دریافت می‌شود و باید کدهای خطای رسمی، از جمله APN نامعتبر، اتصال، HTTP، I/O، subscription نامعتبر/غیرفعال و غیرفعال‌بودن داده/MMS توسط اپراتور، به وضعیت‌های دامنه‌ای پایدار نگاشت شود.
+- این API دریافت را انجام می‌دهد؛ مسئولیت ثبت metadata/parts در Telephony Provider، اعلان کاربر، deduplication و بازیابی همچنان باید در pipeline برنامه طراحی و آزموده شود. وجود API به معنی تضمین عملکرد همهٔ اپراتورها/OEMها نیست.
+
+### قابلیت دستگاه
+
+- دستگاه ممکن است اصلاً قابلیت telephony نداشته باشد؛ وجود `android.hardware.telephony` و `FEATURE_TELEPHONY_MESSAGING` باید در زمان اجرا بررسی شود.
+- عدم وجود قابلیت سخت‌افزاری/سیستمی باید به وضعیت Unsupported منجر شود، نه crash یا مسیر جایگزین ناامن.
+- `Telephony.Carriers` مستندات MMSC و APN را ارائه می‌کند؛ از APIهای رسمی و داده‌های subscription-aware استفاده شود و هیچ APN/MMSC ثابت یا حدس‌زده‌شده‌ای در برنامه hardcode نشود.
+
+### منابع رسمی تکمیلی
+
+- Telephony.Sms.Intents: https://developer.android.com/reference/android/provider/Telephony.Sms.Intents
+- SmsManager.downloadMultimediaMessage: https://developer.android.com/reference/android/telephony/SmsManager#downloadMultimediaMessage(android.content.Context,java.lang.String,android.net.Uri,android.os.Bundle,android.app.PendingIntent)
+- Telephony.Mms: https://developer.android.com/reference/android/provider/Telephony.Mms
+- Telephony.Carriers: https://developer.android.com/reference/android/provider/Telephony.Carriers
+- TelephonyManager.getCarrierConfig: https://developer.android.com/reference/android/telephony/TelephonyManager#getCarrierConfig()
