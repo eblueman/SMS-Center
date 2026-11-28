@@ -17,9 +17,17 @@ class PreparedMultipartSms internal constructor(
         "PreparedMultipartSms(subscriptionId=$subscriptionId, partCount=$partCount)"
 }
 
+enum class SmsPlatformFailureReason {
+    PERMISSION_OR_ROLE_REQUIRED,
+    PLATFORM_UNAVAILABLE,
+    INVALID_SUBSCRIPTION_OR_ARGUMENT,
+    UNSUPPORTED_OPERATION
+}
+
 sealed interface SmsPreparationResult {
     data class Ready(val operation: PreparedMultipartSms) : SmsPreparationResult
     data class Rejected(val reason: Reason) : SmsPreparationResult
+    data class PlatformFailure(val reason: SmsPlatformFailureReason) : SmsPreparationResult
 
     enum class Reason {
         INVALID_SUBSCRIPTION,
@@ -33,6 +41,7 @@ sealed interface SmsPreparationResult {
 sealed interface SmsDispatchResult {
     data object AcceptedByPlatform : SmsDispatchResult
     data class Rejected(val reason: Reason) : SmsDispatchResult
+    data class PlatformFailure(val reason: SmsPlatformFailureReason) : SmsDispatchResult
 
     enum class Reason {
         CALLBACK_COUNT_MISMATCH,
@@ -45,7 +54,8 @@ sealed interface SmsDispatchResult {
  * platform SmsManager; no fixed segment length or count is assumed.
  *
  * A successful dispatch return means only that the platform API accepted the
- * request. It does not mean the SMS was delivered.
+ * request. It does not mean the SMS was delivered. Expected synchronous
+ * platform failures are converted to non-sensitive result categories.
  */
 class SmsMultipartSender(
     private val gateway: SmsPlatformGateway
@@ -65,7 +75,26 @@ class SmsMultipartSender(
             return SmsPreparationResult.Rejected(SmsPreparationResult.Reason.EMPTY_MESSAGE)
         }
 
-        val parts = gateway.divideMessage(subscriptionId, messageBody)
+        val parts = try {
+            gateway.divideMessage(subscriptionId, messageBody)
+        } catch (failure: SecurityException) {
+            return SmsPreparationResult.PlatformFailure(
+                SmsPlatformFailureReason.PERMISSION_OR_ROLE_REQUIRED
+            )
+        } catch (failure: UnsupportedOperationException) {
+            return SmsPreparationResult.PlatformFailure(
+                SmsPlatformFailureReason.UNSUPPORTED_OPERATION
+            )
+        } catch (failure: IllegalArgumentException) {
+            return SmsPreparationResult.PlatformFailure(
+                SmsPlatformFailureReason.INVALID_SUBSCRIPTION_OR_ARGUMENT
+            )
+        } catch (failure: IllegalStateException) {
+            return SmsPreparationResult.PlatformFailure(
+                SmsPlatformFailureReason.PLATFORM_UNAVAILABLE
+            )
+        }
+
         if (parts.isEmpty()) {
             return SmsPreparationResult.Rejected(SmsPreparationResult.Reason.NO_MESSAGE_PARTS)
         }
@@ -89,12 +118,30 @@ class SmsMultipartSender(
             return SmsDispatchResult.Rejected(SmsDispatchResult.Reason.INVALID_CALLBACK_SET)
         }
 
-        gateway.sendMultipartTextMessage(
-            subscriptionId = operation.subscriptionId,
-            destinationAddress = operation.destinationAddress,
-            parts = operation.parts,
-            sentCallbacks = sentCallbacks.toList()
-        )
+        try {
+            gateway.sendMultipartTextMessage(
+                subscriptionId = operation.subscriptionId,
+                destinationAddress = operation.destinationAddress,
+                parts = operation.parts,
+                sentCallbacks = sentCallbacks.toList()
+            )
+        } catch (failure: SecurityException) {
+            return SmsDispatchResult.PlatformFailure(
+                SmsPlatformFailureReason.PERMISSION_OR_ROLE_REQUIRED
+            )
+        } catch (failure: UnsupportedOperationException) {
+            return SmsDispatchResult.PlatformFailure(
+                SmsPlatformFailureReason.UNSUPPORTED_OPERATION
+            )
+        } catch (failure: IllegalArgumentException) {
+            return SmsDispatchResult.PlatformFailure(
+                SmsPlatformFailureReason.INVALID_SUBSCRIPTION_OR_ARGUMENT
+            )
+        } catch (failure: IllegalStateException) {
+            return SmsDispatchResult.PlatformFailure(
+                SmsPlatformFailureReason.PLATFORM_UNAVAILABLE
+            )
+        }
         return SmsDispatchResult.AcceptedByPlatform
     }
 }
