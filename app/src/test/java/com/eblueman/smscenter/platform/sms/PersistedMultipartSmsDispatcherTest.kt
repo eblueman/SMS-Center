@@ -1,0 +1,224 @@
+package com.eblueman.smscenter.platform.sms
+
+import com.eblueman.smscenter.domain.send.MultipartSendOperation
+import com.eblueman.smscenter.domain.send.MultipartSendOperationRepository
+import com.eblueman.smscenter.domain.send.MultipartSendStateMachine
+import com.eblueman.smscenter.domain.send.RepositoryMutation
+import com.eblueman.smscenter.domain.send.RepositoryRejection
+import com.eblueman.smscenter.domain.send.SmsPartCallbackResult
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PersistedMultipartSmsDispatcherTest {
+    @Test
+    fun platformDispatchOccursOnlyAfterBothDurableCommits() {
+        val events = mutableListOf<String>()
+        val repository = RecordingRepository(events)
+        val gateway = RecordingGateway(events)
+        val dispatcher = PersistedMultipartSmsDispatcher(
+            repository,
+            SmsMultipartSender(gateway),
+            SmsSentCallbackHandleFactory { _, _, _ -> TestCallbackHandle() }
+        )
+
+        val result = dispatcher.dispatch(
+            "operation-1",
+            PreparedMultipartSms(7, "not-persisted", listOf("part-a", "part-b"))
+        )
+
+        assertEquals(
+            PersistedSmsDispatchResult.AcceptedByPlatform("operation-1"),
+            result
+        )
+        assertEquals(listOf("insert", "begin", "send"), events)
+        assertEquals(1, gateway.dispatchCount)
+    }
+
+    @Test
+    fun failedQueueCommitNeverCallsPlatform() {
+        val events = mutableListOf<String>()
+        val repository = RecordingRepository(events).apply {
+            insertResult = RepositoryMutation.Rejected(RepositoryRejection.INVALID_OPERATION_STATUS)
+        }
+        val gateway = RecordingGateway(events)
+        val dispatcher = PersistedMultipartSmsDispatcher(
+            repository,
+            SmsMultipartSender(gateway),
+            SmsSentCallbackHandleFactory { _, _, _ -> TestCallbackHandle() }
+        )
+
+        val result = dispatcher.dispatch(
+            "operation-2",
+            PreparedMultipartSms(7, "not-persisted", listOf("part-a"))
+        )
+
+        assertTrue(result is PersistedSmsDispatchResult.NotDispatched)
+        assertEquals(listOf("insert"), events)
+        assertEquals(0, gateway.dispatchCount)
+    }
+
+    @Test
+    fun failedDispatchIntentCommitNeverCallsPlatform() {
+        val events = mutableListOf<String>()
+        val repository = RecordingRepository(events).apply {
+            beginResult = RepositoryMutation.Rejected(RepositoryRejection.INVALID_OPERATION_STATUS)
+        }
+        val gateway = RecordingGateway(events)
+        val dispatcher = PersistedMultipartSmsDispatcher(
+            repository,
+            SmsMultipartSender(gateway),
+            SmsSentCallbackHandleFactory { _, _, _ -> TestCallbackHandle() }
+        )
+
+        val result = dispatcher.dispatch(
+            "operation-3",
+            PreparedMultipartSms(7, "not-persisted", listOf("part-a"))
+        )
+
+        assertTrue(result is PersistedSmsDispatchResult.NotDispatched)
+        assertEquals(listOf("insert", "begin"), events)
+        assertEquals(0, gateway.dispatchCount)
+    }
+
+    @Test
+    fun callbackHandlePreparationFailureDoesNotPersistOrDispatch() {
+        val events = mutableListOf<String>()
+        val repository = RecordingRepository(events)
+        val gateway = RecordingGateway(events)
+        val dispatcher = PersistedMultipartSmsDispatcher(
+            repository,
+            SmsMultipartSender(gateway),
+            SmsSentCallbackHandleFactory { _, _, _ -> error("callback factory failure") }
+        )
+
+        val result = dispatcher.dispatch(
+            "operation-4",
+            PreparedMultipartSms(7, "not-persisted", listOf("part-a"))
+        )
+
+        assertTrue(result is PersistedSmsDispatchResult.NotDispatched)
+        assertEquals(emptyList<String>(), events)
+        assertEquals(0, gateway.dispatchCount)
+    }
+
+
+    @Test
+    fun duplicateCallbackHandlesAreRejectedBeforeDispatchStateIsPersisted() {
+        val events = mutableListOf<String>()
+        val repository = RecordingRepository(events)
+        val gateway = RecordingGateway(events)
+        val sharedHandle = TestCallbackHandle()
+        val dispatcher = PersistedMultipartSmsDispatcher(
+            repository,
+            SmsMultipartSender(gateway),
+            SmsSentCallbackHandleFactory { _, _, _ -> sharedHandle }
+        )
+
+        val result = dispatcher.dispatch(
+            "operation-duplicate-callback",
+            PreparedMultipartSms(7, "not-persisted", listOf("part-a", "part-b"))
+        )
+
+        assertEquals(
+            PersistedSmsDispatchResult.NotDispatched(
+                PersistedSmsDispatchResult.Reason.INVALID_CALLBACK_SET
+            ),
+            result
+        )
+        assertEquals(emptyList<String>(), events)
+        assertEquals(0, gateway.dispatchCount)
+    }
+
+
+    @Test
+    fun unexpectedPlatformExceptionReturnsAmbiguousOutcomeWithoutRetry() {
+        val events = mutableListOf<String>()
+        val repository = RecordingRepository(events)
+        val gateway = RecordingGateway(events).apply {
+            unexpectedFailure = NullPointerException("injected unexpected platform failure")
+        }
+        val dispatcher = PersistedMultipartSmsDispatcher(
+            repository,
+            SmsMultipartSender(gateway),
+            SmsSentCallbackHandleFactory { _, _, _ -> TestCallbackHandle() }
+        )
+
+        val result = dispatcher.dispatch(
+            "operation-unknown",
+            PreparedMultipartSms(7, "not-persisted", listOf("part-a"))
+        )
+
+        assertEquals(
+            PersistedSmsDispatchResult.OutcomeUnknown("operation-unknown"),
+            result
+        )
+        assertEquals(listOf("insert", "begin", "send"), events)
+        assertEquals(1, gateway.dispatchCount)
+    }
+
+    private class TestCallbackHandle : SmsPartSentCallbackHandle
+
+    private class RecordingGateway(
+        private val events: MutableList<String>
+    ) : SmsPlatformGateway {
+        var dispatchCount = 0
+            private set
+        var unexpectedFailure: RuntimeException? = null
+
+        override fun divideMessage(subscriptionId: Int, messageBody: String): List<String> =
+            listOf(messageBody)
+
+        override fun sendMultipartTextMessage(
+            subscriptionId: Int,
+            destinationAddress: String,
+            parts: List<String>,
+            sentCallbacks: List<SmsPartSentCallbackHandle>
+        ) {
+            events += "send"
+            dispatchCount++
+            unexpectedFailure?.let { throw it }
+        }
+    }
+
+    private class RecordingRepository(
+        private val events: MutableList<String>
+    ) : MultipartSendOperationRepository {
+        var insertResult: RepositoryMutation? = null
+        var beginResult: RepositoryMutation? = null
+        private var operation: MultipartSendOperation? = null
+
+        override fun insertQueued(operation: MultipartSendOperation): RepositoryMutation {
+            events += "insert"
+            val result = insertResult ?: RepositoryMutation.Applied(operation)
+            if (result is RepositoryMutation.Applied) this.operation = result.operation
+            return result
+        }
+
+        override fun beginDispatch(operationId: String): RepositoryMutation {
+            events += "begin"
+            val current = operation ?: return RepositoryMutation.NotFound
+            val queued = beginResult
+            if (queued != null) return queued
+            val dispatching = MultipartSendStateMachine.startDispatch(current)
+            return when (dispatching) {
+                is com.eblueman.smscenter.domain.send.SendTransition.Applied -> {
+                    operation = dispatching.operation
+                    RepositoryMutation.Applied(dispatching.operation)
+                }
+                is com.eblueman.smscenter.domain.send.SendTransition.Rejected ->
+                    RepositoryMutation.Rejected(RepositoryRejection.INVALID_OPERATION_STATUS)
+            }
+        }
+
+        override fun recordPartCallback(
+            operationId: String,
+            partIndex: Int,
+            result: SmsPartCallbackResult
+        ): RepositoryMutation = RepositoryMutation.NotFound
+
+        override fun reconcileInterruptedDispatches(): List<MultipartSendOperation> = emptyList()
+
+        override fun find(operationId: String): MultipartSendOperation? = operation
+    }
+}

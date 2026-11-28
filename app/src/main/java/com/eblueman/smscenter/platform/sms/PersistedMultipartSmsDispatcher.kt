@@ -1,0 +1,144 @@
+package com.eblueman.smscenter.platform.sms
+
+import com.eblueman.smscenter.domain.send.MultipartSendOperation
+import com.eblueman.smscenter.domain.send.MultipartSendStateMachine
+import com.eblueman.smscenter.domain.send.RepositoryMutation
+import com.eblueman.smscenter.domain.send.SendTransition
+import com.eblueman.smscenter.domain.send.MultipartSendOperationRepository
+
+fun interface SmsSentCallbackHandleFactory {
+    fun create(operationId: String, partIndex: Int, subscriptionId: Int): SmsPartSentCallbackHandle
+}
+
+sealed interface PersistedSmsDispatchResult {
+    data class AcceptedByPlatform(val operationId: String) : PersistedSmsDispatchResult
+    data class NotDispatched(val reason: Reason) : PersistedSmsDispatchResult
+    data class PlatformOutcome(val result: SmsDispatchResult) : PersistedSmsDispatchResult
+    data class OutcomeUnknown(val operationId: String) : PersistedSmsDispatchResult
+
+    enum class Reason {
+        INVALID_OPERATION_ID,
+        CALLBACK_PREPARATION_FAILED,
+        INVALID_CALLBACK_SET,
+        INVALID_PREPARED_OPERATION,
+        QUEUE_PERSISTENCE_FAILED,
+        DISPATCH_STATE_PERSISTENCE_FAILED,
+        INVALID_DOMAIN_TRANSITION
+    }
+}
+
+/**
+ * Enforces durable ordering around the non-transactional Android SMS boundary:
+ * callback handles are prepared, QUEUED is committed, DISPATCHING is committed,
+ * and only then may SmsMultipartSender invoke the platform gateway.
+ *
+ * A platform exception/result after DISPATCHING is intentionally not retried.
+ * Startup recovery will conservatively mark unresolved parts for reconciliation.
+ */
+class PersistedMultipartSmsDispatcher(
+    private val repository: MultipartSendOperationRepository,
+    private val sender: SmsMultipartSender,
+    private val callbackFactory: SmsSentCallbackHandleFactory
+) {
+    fun dispatch(
+        operationId: String,
+        prepared: PreparedMultipartSms
+    ): PersistedSmsDispatchResult {
+        if (!SmsSentCallbackContract.isValidOperationId(operationId)) {
+            return PersistedSmsDispatchResult.NotDispatched(
+                PersistedSmsDispatchResult.Reason.INVALID_OPERATION_ID
+            )
+        }
+
+        if (prepared.subscriptionId < 0 || prepared.partCount <= 0) {
+            return PersistedSmsDispatchResult.NotDispatched(
+                PersistedSmsDispatchResult.Reason.INVALID_PREPARED_OPERATION
+            )
+        }
+
+        val callbacks = try {
+            List(prepared.partCount) { index ->
+                callbackFactory.create(operationId, index, prepared.subscriptionId)
+            }
+        } catch (_: RuntimeException) {
+            return PersistedSmsDispatchResult.NotDispatched(
+                PersistedSmsDispatchResult.Reason.CALLBACK_PREPARATION_FAILED
+            )
+        }
+        if (callbacks.size != prepared.partCount || callbacks.toSet().size != callbacks.size) {
+            return PersistedSmsDispatchResult.NotDispatched(
+                PersistedSmsDispatchResult.Reason.INVALID_CALLBACK_SET
+            )
+        }
+
+        val queued = when (
+            val transition = MultipartSendStateMachine.queue(
+                MultipartSendOperation.create(
+                    operationId = operationId,
+                    subscriptionId = prepared.subscriptionId,
+                    partCount = prepared.partCount
+                )
+            )
+        ) {
+            is SendTransition.Applied -> transition.operation
+            is SendTransition.Rejected -> return PersistedSmsDispatchResult.NotDispatched(
+                PersistedSmsDispatchResult.Reason.INVALID_DOMAIN_TRANSITION
+            )
+        }
+
+        val inserted = try {
+            repository.insertQueued(queued)
+        } catch (_: RuntimeException) {
+            return PersistedSmsDispatchResult.NotDispatched(
+                PersistedSmsDispatchResult.Reason.QUEUE_PERSISTENCE_FAILED
+            )
+        }
+        if (inserted !is RepositoryMutation.Applied) {
+            return PersistedSmsDispatchResult.NotDispatched(
+                PersistedSmsDispatchResult.Reason.QUEUE_PERSISTENCE_FAILED
+            )
+        }
+
+        val dispatching = try {
+            repository.beginDispatch(operationId)
+        } catch (_: RuntimeException) {
+            return PersistedSmsDispatchResult.NotDispatched(
+                PersistedSmsDispatchResult.Reason.DISPATCH_STATE_PERSISTENCE_FAILED
+            )
+        }
+        if (dispatching !is RepositoryMutation.Applied) {
+            return PersistedSmsDispatchResult.NotDispatched(
+                PersistedSmsDispatchResult.Reason.DISPATCH_STATE_PERSISTENCE_FAILED
+            )
+        }
+
+        val result = try {
+            sender.dispatch(prepared, callbacks)
+        } catch (_: RuntimeException) {
+            // DISPATCHING is durable; an unexpected platform exception is ambiguous.
+            // Never retry automatically because the framework may have accepted the request.
+            return PersistedSmsDispatchResult.OutcomeUnknown(operationId)
+        }
+        return if (result == SmsDispatchResult.AcceptedByPlatform) {
+            PersistedSmsDispatchResult.AcceptedByPlatform(operationId)
+        } else {
+            PersistedSmsDispatchResult.PlatformOutcome(result)
+        }
+    }
+}
+
+/** Android implementation of the opaque per-part callback-handle factory. */
+class AndroidSmsSentCallbackHandleFactory(
+    context: android.content.Context
+) : SmsSentCallbackHandleFactory {
+    private val pendingIntentFactory = AndroidSmsSentPendingIntentFactory(context)
+
+    override fun create(
+        operationId: String,
+        partIndex: Int,
+        subscriptionId: Int
+    ): SmsPartSentCallbackHandle =
+        AndroidPendingIntentCallbackHandle(
+            pendingIntentFactory.create(operationId, partIndex, subscriptionId)
+        )
+}

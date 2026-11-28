@@ -6,12 +6,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import java.util.concurrent.Executor
+import java.util.concurrent.RejectedExecutionException
 
-/**
- * App-level seam. Durable, idempotent processing is supplied by the persistence
- * layer in the follow-up work; the receiver never logs or stores message data.
- */
+/** App-level seam for durable callback processing on an application-owned I/O executor. */
 interface SmsSentCallbackConsumer {
+    val callbackExecutor: Executor
     fun onSmsPartSent(event: SmsSentCallbackEvent)
 }
 
@@ -51,14 +51,34 @@ class AndroidSmsSentPendingIntentFactory(
 }
 
 /**
- * Receives only explicit app-internal sent callbacks. The application must
- * implement SmsSentCallbackConsumer to hand events to its durable repository.
+ * Receives explicit app-internal callbacks. goAsync() keeps disk I/O off the
+ * main thread and PendingResult is finished on every executor/consumer path.
  */
 class SmsSentCallbackReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        val event = parseEvent(intent) ?: return
+        val event = try {
+            parseEvent(intent)
+        } catch (_: RuntimeException) {
+            null
+        } ?: return
+
         val consumer = context.applicationContext as? SmsSentCallbackConsumer ?: return
-        consumer.onSmsPartSent(event)
+        val pendingResult = goAsync()
+        try {
+            consumer.callbackExecutor.execute {
+                try {
+                    consumer.onSmsPartSent(event)
+                } catch (_: RuntimeException) {
+                    // Never log message-related callback metadata.
+                } finally {
+                    pendingResult.finish()
+                }
+            }
+        } catch (_: RejectedExecutionException) {
+            pendingResult.finish()
+        } catch (_: RuntimeException) {
+            pendingResult.finish()
+        }
     }
 
     private fun parseEvent(intent: Intent?): SmsSentCallbackEvent? {
