@@ -8,7 +8,7 @@ class InboundSmsPendingCompletionTest {
     @Test
     fun completionCallbackRunsOnlyOnceAcrossRepeatedTerminalSignals() {
         val results = mutableListOf<Int>()
-        val completion = InboundSmsPendingCompletion(results::add)
+        val completion = InboundSmsPendingCompletion { result -> results.add(result) }
 
         completion.finish(1)
         completion.finish(2)
