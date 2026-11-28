@@ -256,3 +256,10 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
 |---|---|---|---|
 | ACT-047 | لاگ Run #28 بررسی شد. علت واقعی timeout این بود که action شتاب‌دهی سخت‌افزاری را غیرفعال کرده بود، اما Android Emulator بدون accelerator و بدون فعال‌سازی صریح TCG متوقف می‌شد: `Software CPU emulation (-accel off) is not supported`. در workflow متغیر `ANDROID_I_WANT_MY_TCG=yes` به step اجرای emulator اضافه شد تا fallback نرم‌افزاری مجاز شود؛ این تغییر صرفاً اصلاح پیکربندی است و هنوز موفقیت بوت یا اجرای instrumentation را ثابت نمی‌کند. | [Run #28](https://github.com/eblueman/SMS-Center/actions/runs/46055338091)، commit `5cfd1b4317d9e309c75c9278df6ef02c386e64fc` در [PR #23](https://github.com/eblueman/SMS-Center/pull/23) | `IN_PROGRESS`; منتظر CI جدید و شواهد اجرای connected tests |
+
+
+### 2026-11-28 — نتیجه Run #29 و محدودیت شبیه‌ساز بدون KVM
+
+| شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
+|---|---|---|---|
+| ACT-048 | Run #29 پس از اصلاح TCG اجرا شد. مرحله checksum و تمام build/unit-test/lintهای پروژه با موفقیت تمام شدند؛ اما emulator API 36 روی runner لینوکسی فاقد KVM در وضعیت offline ماند و پس از ۶۰۰ ثانیه boot timeout شد. لاگ صریحاً نبود hardware acceleration و هشدارهای محدودیت TCG را نشان می‌دهد. بنابراین تست instrumentation اصلاً آغاز نشده است؛ این شکست را نباید به شکست تست اپلیکیشن تعبیر کرد. اجرای emulator با TCG روی این runner برای gate الزامی قابل اتکا نیست و باید به runner دارای شتاب‌دهی سخت‌افزاری منتقل یا به مسیر مستقل device testing تبدیل شود. | [Run #29](https://github.com/eblueman/SMS-Center/actions/runs/46060026764)، [PR #23](https://github.com/eblueman/SMS-Center/pull/23) | build/domain tests/lint: TESTED؛ emulator instrumentation: BLOCKED به‌علت زیرساخت runner؛ PR همچنان Draft و باز |
