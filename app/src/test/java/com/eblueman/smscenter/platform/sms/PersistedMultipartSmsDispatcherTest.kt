@@ -46,7 +46,8 @@ class PersistedMultipartSmsDispatcherTest {
         val dispatcher = PersistedMultipartSmsDispatcher(
             repository,
             SmsMultipartSender(gateway),
-            SmsSentCallbackHandleFactory { _, _, _ -> TestCallbackHandle() }
+            SmsSentCallbackHandleFactory { _, _, _ -> TestCallbackHandle() },
+            DispatchReadiness { true }
         )
 
         val result = dispatcher.dispatch(
@@ -69,7 +70,8 @@ class PersistedMultipartSmsDispatcherTest {
         val dispatcher = PersistedMultipartSmsDispatcher(
             repository,
             SmsMultipartSender(gateway),
-            SmsSentCallbackHandleFactory { _, _, _ -> TestCallbackHandle() }
+            SmsSentCallbackHandleFactory { _, _, _ -> TestCallbackHandle() },
+            DispatchReadiness { true }
         )
 
         val result = dispatcher.dispatch(
@@ -144,7 +146,8 @@ class PersistedMultipartSmsDispatcherTest {
         val dispatcher = PersistedMultipartSmsDispatcher(
             repository,
             SmsMultipartSender(gateway),
-            SmsSentCallbackHandleFactory { _, _, _ -> TestCallbackHandle() }
+            SmsSentCallbackHandleFactory { _, _, _ -> TestCallbackHandle() },
+            DispatchReadiness { true }
         )
 
         val result = dispatcher.dispatch(
