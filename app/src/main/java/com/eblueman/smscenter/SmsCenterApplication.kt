@@ -26,7 +26,7 @@ class SmsCenterApplication : Application(), SmsSentCallbackConsumer {
         // Queue recovery before any callback work on the same serial executor.
         callbackIoExecutor.execute {
             try {
-                repository.reconcileInterruptedDispatches()
+                repository.reconcileInterruptedOperations()
             } catch (_: RuntimeException) {
                 // Do not log callback metadata or let diagnostics affect messaging.
                 // A later process start will retry conservative reconciliation.
