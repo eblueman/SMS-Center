@@ -7,6 +7,7 @@ import org.junit.Test
 
 class SmsMultipartSenderTest {
     private class Callback(private val id: Int) : SmsPartSentCallbackHandle {
+        override fun cancel() = Unit
         override fun equals(other: Any?): Boolean = other is Callback && other.id == id
         override fun hashCode(): Int = id
     }
