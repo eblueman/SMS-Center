@@ -1,0 +1,99 @@
+package com.eblueman.smscenter.platform.sms
+
+/**
+ * Prepared SMS operation. Message text is excluded from toString(); never log
+ * this object or its parts/destination.
+ */
+class PreparedMultipartSms internal constructor(
+    val subscriptionId: Int,
+    val destinationAddress: String,
+    parts: List<String>
+) {
+    val parts: List<String> = parts.toList()
+    val partCount: Int get() = parts.size
+
+    override fun toString(): String =
+        "PreparedMultipartSms(subscriptionId=$subscriptionId, partCount=$partCount)"
+}
+
+sealed interface SmsPreparationResult {
+    data class Ready(val operation: PreparedMultipartSms) : SmsPreparationResult
+    data class Rejected(val reason: Reason) : SmsPreparationResult
+
+    enum class Reason {
+        INVALID_SUBSCRIPTION,
+        EMPTY_DESTINATION,
+        EMPTY_MESSAGE,
+        NO_MESSAGE_PARTS,
+        EMPTY_MESSAGE_PART
+    }
+}
+
+sealed interface SmsDispatchResult {
+    data object AcceptedByPlatform : SmsDispatchResult
+    data class Rejected(val reason: Reason) : SmsDispatchResult
+
+    enum class Reason {
+        CALLBACK_COUNT_MISMATCH,
+        INVALID_CALLBACK_SET
+    }
+}
+
+/**
+ * Coordinates segmentation and dispatch. Segmentation is delegated to the
+ * platform SmsManager; no fixed segment length or count is assumed.
+ *
+ * A successful dispatch return means only that the platform API accepted the
+ * request. It does not mean the SMS was delivered.
+ */
+class SmsMultipartSender(
+    private val gateway: SmsPlatformGateway
+) {
+    fun prepare(
+        subscriptionId: Int,
+        destinationAddress: String,
+        messageBody: String
+    ): SmsPreparationResult {
+        if (subscriptionId < 0) {
+            return SmsPreparationResult.Rejected(SmsPreparationResult.Reason.INVALID_SUBSCRIPTION)
+        }
+        if (destinationAddress.isBlank()) {
+            return SmsPreparationResult.Rejected(SmsPreparationResult.Reason.EMPTY_DESTINATION)
+        }
+        if (messageBody.isEmpty()) {
+            return SmsPreparationResult.Rejected(SmsPreparationResult.Reason.EMPTY_MESSAGE)
+        }
+
+        val parts = gateway.divideMessage(subscriptionId, messageBody)
+        if (parts.isEmpty()) {
+            return SmsPreparationResult.Rejected(SmsPreparationResult.Reason.NO_MESSAGE_PARTS)
+        }
+        if (parts.any { it.isEmpty() }) {
+            return SmsPreparationResult.Rejected(SmsPreparationResult.Reason.EMPTY_MESSAGE_PART)
+        }
+
+        return SmsPreparationResult.Ready(
+            PreparedMultipartSms(subscriptionId, destinationAddress, parts)
+        )
+    }
+
+    fun dispatch(
+        operation: PreparedMultipartSms,
+        sentCallbacks: List<SmsPartSentCallbackHandle>
+    ): SmsDispatchResult {
+        if (sentCallbacks.size != operation.partCount) {
+            return SmsDispatchResult.Rejected(SmsDispatchResult.Reason.CALLBACK_COUNT_MISMATCH)
+        }
+        if (sentCallbacks.toSet().size != sentCallbacks.size) {
+            return SmsDispatchResult.Rejected(SmsDispatchResult.Reason.INVALID_CALLBACK_SET)
+        }
+
+        gateway.sendMultipartTextMessage(
+            subscriptionId = operation.subscriptionId,
+            destinationAddress = operation.destinationAddress,
+            parts = operation.parts,
+            sentCallbacks = sentCallbacks.toList()
+        )
+        return SmsDispatchResult.AcceptedByPlatform
+    }
+}
