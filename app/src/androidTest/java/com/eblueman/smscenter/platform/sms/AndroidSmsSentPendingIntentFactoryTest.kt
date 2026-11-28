@@ -1,7 +1,6 @@
 package com.eblueman.smscenter.platform.sms
 
 import android.app.PendingIntent
-import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.os.Build
