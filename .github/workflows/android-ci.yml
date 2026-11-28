@@ -77,18 +77,19 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "system-images;android-36;google_apis;x86_64"
-
       - name: Verify Gradle Wrapper JAR checksum
         run: echo '497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7' 'gradle/wrapper/gradle-wrapper.jar' | sha256sum --check --strict
 
       - name: Run instrumentation tests on API 36 emulator
-        run: |
-          echo "This runner must provide working KVM acceleration."
-          emulator -avd sms_center_api_36 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect &
-          adb wait-for-device
-          ./gradlew --no-daemon :app:connectedDebugAndroidTest
+        uses: ReactiveCircus/android-emulator-runner@e89f39f1abbbd05b1113a29cf4db69e7540cae5a
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-boot-timeout: 600
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest
 
       - name: Upload instrumentation reports
         if: always()
