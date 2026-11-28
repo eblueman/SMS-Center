@@ -102,6 +102,34 @@ class PersistedMultipartSmsDispatcherTest {
         assertEquals(0, gateway.dispatchCount)
     }
 
+
+    @Test
+    fun duplicateCallbackHandlesAreRejectedBeforeDispatchStateIsPersisted() {
+        val events = mutableListOf<String>()
+        val repository = RecordingRepository(events)
+        val gateway = RecordingGateway(events)
+        val sharedHandle = TestCallbackHandle()
+        val dispatcher = PersistedMultipartSmsDispatcher(
+            repository,
+            SmsMultipartSender(gateway),
+            SmsSentCallbackHandleFactory { _, _, _ -> sharedHandle }
+        )
+
+        val result = dispatcher.dispatch(
+            "operation-duplicate-callback",
+            PreparedMultipartSms(7, "not-persisted", listOf("part-a", "part-b"))
+        )
+
+        assertEquals(
+            PersistedSmsDispatchResult.NotDispatched(
+                PersistedSmsDispatchResult.Reason.INVALID_CALLBACK_SET
+            ),
+            result
+        )
+        assertEquals(emptyList<String>(), events)
+        assertEquals(0, gateway.dispatchCount)
+    }
+
     private class TestCallbackHandle : SmsPartSentCallbackHandle
 
     private class RecordingGateway(
