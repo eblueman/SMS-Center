@@ -5,8 +5,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Telephony
 import android.telephony.SmsManager
-import android.telephony.Telephony
 
 /**
  * Thin Android framework adapter. The messaging layer supplies one unique,
