@@ -14,6 +14,34 @@ class MultipartSendStateMachineTest {
     }
 
     @Test
+    fun constructorTakesDefensiveSnapshotOfMutableParts() {
+        val suppliedParts = mutableListOf(SmsPartResult(0), SmsPartResult(1))
+        val operation = MultipartSendOperation(
+            operationId = "op-snapshot",
+            subscriptionId = 1,
+            status = MultipartSendStatus.DRAFT,
+            parts = suppliedParts
+        )
+
+        suppliedParts.clear()
+
+        assertEquals(2, operation.partCount)
+        assertEquals(listOf(0, 1), operation.parts.map { it.index })
+    }
+
+    @Test
+    fun exposedPartsCannotMutateInternalSnapshot() {
+        val operation = operation()
+        @Suppress("UNCHECKED_CAST")
+        val exposed = operation.parts as MutableList<SmsPartResult>
+
+        exposed.clear()
+
+        assertEquals(2, operation.partCount)
+        assertEquals(listOf(0, 1), operation.parts.map { it.index })
+    }
+
+    @Test
     fun queueAndDispatchFollowAllowedOrder() {
         val queued = applied(MultipartSendStateMachine.queue(operation()))
         val dispatching = applied(MultipartSendStateMachine.startDispatch(queued))
@@ -89,7 +117,6 @@ class MultipartSendStateMachineTest {
             MultipartSendStateMachine.recordPartSent(complete, 0)
         )
     }
-
 
     @Test
     fun inconsistentTerminalStateCannotBeConstructed() {
