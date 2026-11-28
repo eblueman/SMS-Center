@@ -1,7 +1,6 @@
 package com.eblueman.smscenter.platform.sms.inbound
 
 import android.content.Intent
-import android.net.Uri
 import com.eblueman.smscenter.domain.inbound.InboundSmsCommand
 
 fun interface InboundSmsDecoder {
