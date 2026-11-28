@@ -11,12 +11,44 @@ import com.eblueman.smscenter.platform.sms.PersistedMultipartSmsDispatcher
 import com.eblueman.smscenter.platform.sms.SmsMultipartSender
 import com.eblueman.smscenter.platform.sms.SmsSentCallbackConsumer
 import com.eblueman.smscenter.platform.sms.SmsSentCallbackEvent
+import com.eblueman.smscenter.platform.sms.inbound.AndroidInboundSmsPduDecoder
+import com.eblueman.smscenter.platform.sms.inbound.AndroidTelephonySmsInboxWriter
+import com.eblueman.smscenter.platform.sms.inbound.InboundSmsDeliverReceiver
+import com.eblueman.smscenter.platform.sms.inbound.InboundSmsIngestionPipeline
+import com.eblueman.smscenter.platform.sms.inbound.InboundSmsReceiverHost
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
-class SmsCenterApplication : Application(), SmsSentCallbackConsumer, DispatchReadiness {
+class SmsCenterApplication : Application(), SmsSentCallbackConsumer, DispatchReadiness,
+    InboundSmsReceiverHost {
+
     private val callbackIoExecutor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "sms-center-callback-io").apply { isDaemon = true }
+    }
+
+    private val inboundSmsIoExecutor = ThreadPoolExecutor(
+        1,
+        1,
+        0L,
+        TimeUnit.MILLISECONDS,
+        ArrayBlockingQueue(8)
+    ) { task ->
+        Thread(task, "sms-center-inbound-io").apply { isDaemon = true }
+    }
+
+    override val inboundSmsExecutor: Executor
+        get() = inboundSmsIoExecutor
+
+    override val inboundSmsPipeline: InboundSmsIngestionPipeline by lazy(
+        LazyThreadSafetyMode.SYNCHRONIZED
+    ) {
+        InboundSmsIngestionPipeline(
+            decoder = AndroidInboundSmsPduDecoder(),
+            store = AndroidTelephonySmsInboxWriter(this)
+        )
     }
 
     override val callbackExecutor: Executor
