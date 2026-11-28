@@ -220,7 +220,11 @@ class RoomMultipartSendOperationRepository(
                     }
                 }
 
-            notDispatched + reconciliationRequired
+            val previouslyNotDispatched =
+                dao.findOperationsByStatus(MultipartSendStatus.NOT_DISPATCHED.name)
+                    .mapNotNull { load(it.operationId) }
+
+            previouslyNotDispatched + notDispatched + reconciliationRequired
         })
 
     override fun find(operationId: String): MultipartSendOperation? =
