@@ -114,6 +114,22 @@ class RoomMultipartSendOperationRepositoryTest {
     }
 
     @Test
+    fun explicitQueuedFailureIsTerminalAndCannotBeginDispatch() {
+        repository.insertQueued(queuedOperation("explicit-not-dispatched"))
+
+        assertTrue(
+            repository.markNotDispatched("explicit-not-dispatched") is RepositoryMutation.Applied
+        )
+        assertEquals(
+            MultipartSendStatus.NOT_DISPATCHED,
+            repository.find("explicit-not-dispatched")?.status
+        )
+        assertTrue(
+            repository.beginDispatch("explicit-not-dispatched") is RepositoryMutation.Rejected
+        )
+    }
+
+    @Test
     fun startupRecoveryTerminalizesQueuedAndReconcilesDispatchingWithoutResend() {
         val name = "sms-center-recovery-test.db"
         context.deleteDatabase(name)
