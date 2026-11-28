@@ -4,12 +4,17 @@ import android.app.Application
 import com.eblueman.smscenter.data.send.RoomMultipartSendOperationRepository
 import com.eblueman.smscenter.data.send.SmsCenterDatabase
 import com.eblueman.smscenter.domain.send.SmsPartCallbackResult
+import com.eblueman.smscenter.platform.sms.AndroidSmsManagerGateway
+import com.eblueman.smscenter.platform.sms.AndroidSmsSentCallbackHandleFactory
+import com.eblueman.smscenter.platform.sms.DispatchReadiness
+import com.eblueman.smscenter.platform.sms.PersistedMultipartSmsDispatcher
+import com.eblueman.smscenter.platform.sms.SmsMultipartSender
 import com.eblueman.smscenter.platform.sms.SmsSentCallbackConsumer
 import com.eblueman.smscenter.platform.sms.SmsSentCallbackEvent
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
-class SmsCenterApplication : Application(), SmsSentCallbackConsumer {
+class SmsCenterApplication : Application(), SmsSentCallbackConsumer, DispatchReadiness {
     private val callbackIoExecutor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "sms-center-callback-io").apply { isDaemon = true }
     }
@@ -19,6 +24,27 @@ class SmsCenterApplication : Application(), SmsSentCallbackConsumer {
 
     private lateinit var repository: RoomMultipartSendOperationRepository
 
+    /**
+     * Application-scoped production composition for SMS-only multipart dispatch.
+     * The dispatcher shares this application's durable repository and readiness gate.
+     */
+    val multipartSmsDispatcher: PersistedMultipartSmsDispatcher by lazy(
+        LazyThreadSafetyMode.SYNCHRONIZED
+    ) {
+        PersistedMultipartSmsDispatcher(
+            repository = repository,
+            sender = SmsMultipartSender(AndroidSmsManagerGateway(this)),
+            callbackFactory = AndroidSmsSentCallbackHandleFactory(this),
+            readiness = this
+        )
+    }
+
+    @Volatile
+    private var startupRecoveryReady = false
+
+    /** Dispatch stays fail-closed until durable startup recovery has completed. */
+    override fun isReady(): Boolean = startupRecoveryReady
+
     override fun onCreate() {
         super.onCreate()
         repository = RoomMultipartSendOperationRepository(SmsCenterDatabase.open(this))
@@ -27,6 +53,7 @@ class SmsCenterApplication : Application(), SmsSentCallbackConsumer {
         callbackIoExecutor.execute {
             try {
                 repository.reconcileInterruptedOperations()
+                startupRecoveryReady = true
             } catch (_: RuntimeException) {
                 // Do not log callback metadata or let diagnostics affect messaging.
                 // A later process start will retry conservative reconciliation.

@@ -19,7 +19,8 @@ class PersistedMultipartSmsDispatcherTest {
         val dispatcher = PersistedMultipartSmsDispatcher(
             repository,
             SmsMultipartSender(gateway),
-            SmsSentCallbackHandleFactory { _, _, _ -> TestCallbackHandle() }
+            SmsSentCallbackHandleFactory { _, _, _ -> TestCallbackHandle() },
+            DispatchReadiness { true }
         )
 
         val result = dispatcher.dispatch(
@@ -45,7 +46,8 @@ class PersistedMultipartSmsDispatcherTest {
         val dispatcher = PersistedMultipartSmsDispatcher(
             repository,
             SmsMultipartSender(gateway),
-            SmsSentCallbackHandleFactory { _, _, _ -> TestCallbackHandle() }
+            SmsSentCallbackHandleFactory { _, _, _ -> TestCallbackHandle() },
+            DispatchReadiness { true }
         )
 
         val result = dispatcher.dispatch(
@@ -68,7 +70,8 @@ class PersistedMultipartSmsDispatcherTest {
         val dispatcher = PersistedMultipartSmsDispatcher(
             repository,
             SmsMultipartSender(gateway),
-            SmsSentCallbackHandleFactory { _, _, _ -> TestCallbackHandle() }
+            SmsSentCallbackHandleFactory { _, _, _ -> TestCallbackHandle() },
+            DispatchReadiness { true }
         )
 
         val result = dispatcher.dispatch(
@@ -89,7 +92,8 @@ class PersistedMultipartSmsDispatcherTest {
         val dispatcher = PersistedMultipartSmsDispatcher(
             repository,
             SmsMultipartSender(gateway),
-            SmsSentCallbackHandleFactory { _, _, _ -> error("callback factory failure") }
+            SmsSentCallbackHandleFactory { _, _, _ -> error("callback factory failure") },
+            DispatchReadiness { true }
         )
 
         val result = dispatcher.dispatch(
@@ -112,7 +116,8 @@ class PersistedMultipartSmsDispatcherTest {
         val dispatcher = PersistedMultipartSmsDispatcher(
             repository,
             SmsMultipartSender(gateway),
-            SmsSentCallbackHandleFactory { _, _, _ -> sharedHandle }
+            SmsSentCallbackHandleFactory { _, _, _ -> sharedHandle },
+            DispatchReadiness { true }
         )
 
         val result = dispatcher.dispatch(
@@ -141,7 +146,8 @@ class PersistedMultipartSmsDispatcherTest {
         val dispatcher = PersistedMultipartSmsDispatcher(
             repository,
             SmsMultipartSender(gateway),
-            SmsSentCallbackHandleFactory { _, _, _ -> TestCallbackHandle() }
+            SmsSentCallbackHandleFactory { _, _, _ -> TestCallbackHandle() },
+            DispatchReadiness { true }
         )
 
         val result = dispatcher.dispatch(
@@ -155,6 +161,38 @@ class PersistedMultipartSmsDispatcherTest {
         )
         assertEquals(listOf("insert", "begin", "send"), events)
         assertEquals(1, gateway.dispatchCount)
+    }
+
+    @Test
+    fun startupRecoveryNotCompleteRejectsBeforePreparingCallbacksOrPersisting() {
+        val events = mutableListOf<String>()
+        val repository = RecordingRepository(events)
+        val gateway = RecordingGateway(events)
+        var callbackPreparations = 0
+        val dispatcher = PersistedMultipartSmsDispatcher(
+            repository,
+            SmsMultipartSender(gateway),
+            SmsSentCallbackHandleFactory { _, _, _ ->
+                callbackPreparations++
+                TestCallbackHandle()
+            },
+            DispatchReadiness { false }
+        )
+
+        val result = dispatcher.dispatch(
+            "operation-before-recovery",
+            PreparedMultipartSms(7, "not-persisted", listOf("part-a"))
+        )
+
+        assertEquals(
+            PersistedSmsDispatchResult.NotDispatched(
+                PersistedSmsDispatchResult.Reason.STARTUP_RECOVERY_NOT_COMPLETE
+            ),
+            result
+        )
+        assertEquals(0, callbackPreparations)
+        assertEquals(emptyList<String>(), events)
+        assertEquals(0, gateway.dispatchCount)
     }
 
     private class TestCallbackHandle : SmsPartSentCallbackHandle
