@@ -54,8 +54,8 @@ class AndroidTelephonySmsInboxWriter(
 
     private fun requireDefaultSmsEligibility() {
         check(
-            appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)
-        ) { "SMS messaging is not supported on this device." }
+            appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
+        ) { "Telephony radio support is not available on this device." }
 
         check(Telephony.Sms.getDefaultSmsPackage(appContext) == appContext.packageName) {
             "The application is not the current default SMS handler."
