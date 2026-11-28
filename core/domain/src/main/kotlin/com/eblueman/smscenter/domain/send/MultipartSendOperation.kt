@@ -4,6 +4,7 @@ enum class MultipartSendStatus {
     DRAFT,
     QUEUED,
     DISPATCHING,
+    RECONCILIATION_REQUIRED,
     SENT_TO_NETWORK,
     PARTIALLY_SENT,
     FAILED,
@@ -71,6 +72,9 @@ class MultipartSendOperation(
             }
             MultipartSendStatus.DISPATCHING -> require(hasPending) {
                 "Dispatching operations must have at least one pending part."
+            }
+            MultipartSendStatus.RECONCILIATION_REQUIRED -> require(hasPending) {
+                "Reconciliation is required only while at least one part remains unresolved."
             }
             MultipartSendStatus.SENT_TO_NETWORK -> require(allSent) {
                 "Sent-to-network operations must have all parts sent."
