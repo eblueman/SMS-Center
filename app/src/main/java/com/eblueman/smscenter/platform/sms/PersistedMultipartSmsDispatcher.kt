@@ -35,8 +35,10 @@ sealed interface PersistedSmsDispatchResult {
 
 /**
  * Enforces durable ordering around the non-transactional Android SMS boundary:
- * callback handles are prepared, QUEUED is committed, DISPATCHING is committed,
- * and only then may SmsMultipartSender invoke the platform gateway.
+ * QUEUED is committed before callback handles are reserved; callback preparation
+ * must succeed before DISPATCHING is committed; only then may SmsMultipartSender
+ * invoke the platform gateway. Unsent handles are canceled on every pre-platform
+ * failure path.
  *
  * A platform exception/result after DISPATCHING is intentionally not retried.
  * Startup recovery will conservatively mark unresolved parts for reconciliation.
@@ -70,21 +72,6 @@ class PersistedMultipartSmsDispatcher(
             )
         }
 
-        val callbacks = try {
-            List(prepared.partCount) { index ->
-                callbackFactory.create(operationId, index, prepared.subscriptionId)
-            }
-        } catch (_: RuntimeException) {
-            return PersistedSmsDispatchResult.NotDispatched(
-                PersistedSmsDispatchResult.Reason.CALLBACK_PREPARATION_FAILED
-            )
-        }
-        if (callbacks.size != prepared.partCount || callbacks.toSet().size != callbacks.size) {
-            return PersistedSmsDispatchResult.NotDispatched(
-                PersistedSmsDispatchResult.Reason.INVALID_CALLBACK_SET
-            )
-        }
-
         val queued = when (
             val transition = MultipartSendStateMachine.queue(
                 MultipartSendOperation.create(
@@ -113,14 +100,38 @@ class PersistedMultipartSmsDispatcher(
             )
         }
 
+        val callbacks = mutableListOf<SmsPartSentCallbackHandle>()
+        try {
+            repeat(prepared.partCount) { index ->
+                callbacks += callbackFactory.create(operationId, index, prepared.subscriptionId)
+            }
+        } catch (_: RuntimeException) {
+            cancelUnsentCallbacks(callbacks)
+            markQueuedNotDispatched(operationId)
+            return PersistedSmsDispatchResult.NotDispatched(
+                PersistedSmsDispatchResult.Reason.CALLBACK_PREPARATION_FAILED
+            )
+        }
+        if (callbacks.size != prepared.partCount || callbacks.toSet().size != callbacks.size) {
+            cancelUnsentCallbacks(callbacks)
+            markQueuedNotDispatched(operationId)
+            return PersistedSmsDispatchResult.NotDispatched(
+                PersistedSmsDispatchResult.Reason.INVALID_CALLBACK_SET
+            )
+        }
+
         val dispatching = try {
             repository.beginDispatch(operationId)
         } catch (_: RuntimeException) {
+            cancelUnsentCallbacks(callbacks)
+            markQueuedNotDispatched(operationId)
             return PersistedSmsDispatchResult.NotDispatched(
                 PersistedSmsDispatchResult.Reason.DISPATCH_STATE_PERSISTENCE_FAILED
             )
         }
         if (dispatching !is RepositoryMutation.Applied) {
+            cancelUnsentCallbacks(callbacks)
+            markQueuedNotDispatched(operationId)
             return PersistedSmsDispatchResult.NotDispatched(
                 PersistedSmsDispatchResult.Reason.DISPATCH_STATE_PERSISTENCE_FAILED
             )
@@ -139,6 +150,24 @@ class PersistedMultipartSmsDispatcher(
             PersistedSmsDispatchResult.PlatformOutcome(result)
         }
     }
+
+    private fun cancelUnsentCallbacks(callbacks: List<SmsPartSentCallbackHandle>) {
+        callbacks.forEach { callback ->
+            try {
+                callback.cancel()
+            } catch (_: RuntimeException) {
+                // Startup recovery retries exact-identity cleanup for queued operations.
+            }
+        }
+    }
+
+    private fun markQueuedNotDispatched(operationId: String) {
+        try {
+            repository.markNotDispatched(operationId)
+        } catch (_: RuntimeException) {
+            // A remaining QUEUED row is terminalized during startup recovery.
+        }
+    }
 }
 
 /** Android implementation of the opaque per-part callback-handle factory. */
@@ -155,4 +184,8 @@ class AndroidSmsSentCallbackHandleFactory(
         AndroidPendingIntentCallbackHandle(
             pendingIntentFactory.create(operationId, partIndex, subscriptionId)
         )
+
+    fun cancelIfPresent(operationId: String, partIndex: Int, subscriptionId: Int) {
+        pendingIntentFactory.cancelIfPresent(operationId, partIndex, subscriptionId)
+    }
 }

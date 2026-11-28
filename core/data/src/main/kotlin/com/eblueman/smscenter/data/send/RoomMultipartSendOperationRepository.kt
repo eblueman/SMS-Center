@@ -86,6 +86,27 @@ class RoomMultipartSendOperationRepository(
             }
         })
 
+    override fun markNotDispatched(operationId: String): RepositoryMutation =
+        database.runInTransaction(Callable {
+            val current = load(operationId)
+                ?: return@Callable RepositoryMutation.NotFound
+            when (val transition = MultipartSendStateMachine.markNotDispatched(current)) {
+                is SendTransition.Rejected -> RepositoryMutation.Rejected(
+                    RepositoryRejection.INVALID_OPERATION_STATUS
+                )
+                is SendTransition.Applied -> {
+                    check(
+                        dao.updateOperationStatus(
+                            operationId,
+                            transition.operation.status.name,
+                            nowEpochMillis()
+                        ) == 1
+                    ) { "Expected exactly one queued operation row to be terminalized." }
+                    RepositoryMutation.Applied(transition.operation)
+                }
+            }
+        })
+
     override fun recordPartCallback(
         operationId: String,
         partIndex: Int,
@@ -199,7 +220,11 @@ class RoomMultipartSendOperationRepository(
                     }
                 }
 
-            notDispatched + reconciliationRequired
+            val previouslyNotDispatched =
+                dao.findOperationsByStatus(MultipartSendStatus.NOT_DISPATCHED.name)
+                    .mapNotNull { load(it.operationId) }
+
+            previouslyNotDispatched + notDispatched + reconciliationRequired
         })
 
     override fun find(operationId: String): MultipartSendOperation? =

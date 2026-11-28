@@ -4,7 +4,10 @@ package com.eblueman.smscenter.platform.sms
  * Opaque callback token created by the platform layer for exactly one SMS part.
  * The token must identify a unique, explicit sent-result callback.
  */
-interface SmsPartSentCallbackHandle
+interface SmsPartSentCallbackHandle {
+    /** Cancels an unsent callback reservation; never call after SmsManager may have accepted it. */
+    fun cancel()
+}
 
 /**
  * Platform boundary for SMS-only multipart dispatch.

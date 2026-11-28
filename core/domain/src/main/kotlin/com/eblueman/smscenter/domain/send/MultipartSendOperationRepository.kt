@@ -28,6 +28,12 @@ interface MultipartSendOperationRepository {
     fun beginDispatch(operationId: String): RepositoryMutation
 
     /**
+     * Terminalizes one QUEUED operation known not to have crossed the SmsManager boundary.
+     * This is used when callback preparation or durable dispatch transition fails.
+     */
+    fun markNotDispatched(operationId: String): RepositoryMutation
+
+    /**
      * Atomically records one Android sent-result callback and updates the
      * aggregate operation state. A repeated identical callback is a no-op;
      * a conflicting callback for an already-resolved part is rejected.

@@ -33,6 +33,28 @@ class AndroidSmsSentPendingIntentFactoryTest {
         secondOperation.cancel()
     }
 
+
+    @Test
+    fun cancelIfPresentCancelsExactExistingCallbackWithoutCreatingAnother() {
+        val factory = AndroidSmsSentPendingIntentFactory(context)
+        val operationId = "cleanup-pi-test-unique"
+        val partIndex = 2
+        val subscriptionId = 1
+
+        val pendingIntent = factory.create(operationId, partIndex, subscriptionId)
+        factory.cancelIfPresent(operationId, partIndex, subscriptionId)
+        factory.cancelIfPresent(operationId, partIndex, subscriptionId)
+
+        var canceled = false
+        try {
+            pendingIntent.send()
+        } catch (_: PendingIntent.CanceledException) {
+            canceled = true
+        }
+
+        assertTrue("The exact callback PendingIntent should be canceled.", canceled)
+    }
+
     @Suppress("DEPRECATION")
     @Test
     fun pendingIntentIsImmutableAndTargetsNonExportedReceiver() {

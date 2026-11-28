@@ -27,11 +27,34 @@ class AndroidSmsSentPendingIntentFactory(
         partIndex: Int,
         subscriptionId: Int
     ): PendingIntent {
+        val callbackIntent = callbackIntent(operationId, partIndex, subscriptionId)
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT
+        return PendingIntent.getBroadcast(context, partIndex, callbackIntent, flags)
+    }
+
+    /**
+     * Cancels only an already-existing callback reservation with the exact same
+     * PendingIntent identity. FLAG_NO_CREATE prevents cleanup from creating a new token.
+     */
+    fun cancelIfPresent(
+        operationId: String,
+        partIndex: Int,
+        subscriptionId: Int
+    ) {
+        val callbackIntent = callbackIntent(operationId, partIndex, subscriptionId)
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE
+        PendingIntent.getBroadcast(context, partIndex, callbackIntent, flags)?.cancel()
+    }
+
+    private fun callbackIntent(
+        operationId: String,
+        partIndex: Int,
+        subscriptionId: Int
+    ): Intent {
         require(SmsSentCallbackContract.isValidOperationId(operationId))
         require(partIndex >= 0)
         require(subscriptionId >= 0)
-
-        val callbackIntent = Intent(context, SmsSentCallbackReceiver::class.java).apply {
+        return Intent(context, SmsSentCallbackReceiver::class.java).apply {
             action = SmsSentCallbackContract.ACTION_PART_SENT
             data = Uri.Builder()
                 .scheme("smscenter")
@@ -44,9 +67,6 @@ class AndroidSmsSentPendingIntentFactory(
             putExtra(SmsSentCallbackContract.EXTRA_PART_INDEX, partIndex)
             putExtra(SmsSentCallbackContract.EXTRA_SUBSCRIPTION_ID, subscriptionId)
         }
-
-        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT
-        return PendingIntent.getBroadcast(context, partIndex, callbackIntent, flags)
     }
 }
 

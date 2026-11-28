@@ -15,7 +15,11 @@ import android.telephony.SmsManager
  */
 class AndroidPendingIntentCallbackHandle(
     internal val pendingIntent: PendingIntent
-) : SmsPartSentCallbackHandle
+) : SmsPartSentCallbackHandle {
+    override fun cancel() {
+        pendingIntent.cancel()
+    }
+}
 
 class SmsPlatformUnavailableException(message: String) : IllegalStateException(message)
 
