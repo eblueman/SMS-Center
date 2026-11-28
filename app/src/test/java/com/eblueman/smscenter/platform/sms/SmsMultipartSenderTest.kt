@@ -12,15 +12,19 @@ class SmsMultipartSenderTest {
     }
 
     private class FakeGateway(
-        private val dividedParts: List<String>
+        private val dividedParts: List<String>,
+        private val divideFailure: RuntimeException? = null,
+        private val dispatchFailure: RuntimeException? = null
     ) : SmsPlatformGateway {
         var dispatchedSubscription: Int? = null
         var dispatchedDestination: String? = null
         var dispatchedParts: List<String>? = null
         var dispatchedCallbacks: List<SmsPartSentCallbackHandle>? = null
 
-        override fun divideMessage(subscriptionId: Int, messageBody: String): List<String> =
-            dividedParts
+        override fun divideMessage(subscriptionId: Int, messageBody: String): List<String> {
+            divideFailure?.let { throw it }
+            return dividedParts
+        }
 
         override fun sendMultipartTextMessage(
             subscriptionId: Int,
@@ -28,6 +32,7 @@ class SmsMultipartSenderTest {
             parts: List<String>,
             sentCallbacks: List<SmsPartSentCallbackHandle>
         ) {
+            dispatchFailure?.let { throw it }
             dispatchedSubscription = subscriptionId
             dispatchedDestination = destinationAddress
             dispatchedParts = parts
@@ -124,5 +129,62 @@ class SmsMultipartSenderTest {
         val rendered = operation.toString()
         assertFalse(rendered.contains("secret-body"))
         assertFalse(rendered.contains("+49123456789"))
+    }
+
+    @Test
+    fun prepareMapsExpectedPlatformFailuresWithoutExposingExceptionText() {
+        val result = SmsMultipartSender(
+            FakeGateway(emptyList(), divideFailure = SecurityException("private detail"))
+        ).prepare(1, "+491234", "body")
+
+        assertEquals(
+            SmsPlatformFailureReason.PERMISSION_OR_ROLE_REQUIRED,
+            (result as SmsPreparationResult.PlatformFailure).reason
+        )
+        assertFalse(result.toString().contains("private detail"))
+    }
+
+    @Test
+    fun dispatchMapsSynchronousPlatformFailuresWithoutClaimingAcceptance() {
+        val operation = (
+            SmsMultipartSender(FakeGateway(listOf("one")))
+                .prepare(1, "+491234", "body") as SmsPreparationResult.Ready
+            ).operation
+        val result = SmsMultipartSender(
+            FakeGateway(
+                listOf("one"),
+                dispatchFailure = UnsupportedOperationException("private detail")
+            )
+        ).dispatch(operation, listOf(Callback(1)))
+
+        assertEquals(
+            SmsPlatformFailureReason.UNSUPPORTED_OPERATION,
+            (result as SmsDispatchResult.PlatformFailure).reason
+        )
+        assertFalse(result.toString().contains("private detail"))
+    }
+
+    @Test
+    fun dispatchMapsInvalidArgumentsAndUnavailablePlatform() {
+        val operation = (
+            SmsMultipartSender(FakeGateway(listOf("one")))
+                .prepare(1, "+491234", "body") as SmsPreparationResult.Ready
+            ).operation
+
+        val invalid = SmsMultipartSender(
+            FakeGateway(listOf("one"), dispatchFailure = IllegalArgumentException("secret"))
+        ).dispatch(operation, listOf(Callback(1)))
+        val unavailable = SmsMultipartSender(
+            FakeGateway(listOf("one"), dispatchFailure = IllegalStateException("secret"))
+        ).dispatch(operation, listOf(Callback(1)))
+
+        assertEquals(
+            SmsPlatformFailureReason.INVALID_SUBSCRIPTION_OR_ARGUMENT,
+            (invalid as SmsDispatchResult.PlatformFailure).reason
+        )
+        assertEquals(
+            SmsPlatformFailureReason.PLATFORM_UNAVAILABLE,
+            (unavailable as SmsDispatchResult.PlatformFailure).reason
+        )
     }
 }
