@@ -74,11 +74,13 @@ class RoomMultipartSendOperationRepository(
                     RepositoryRejection.INVALID_OPERATION_STATUS
                 )
                 is SendTransition.Applied -> {
-                    dao.updateOperationStatus(
-                        operationId,
-                        transition.operation.status.name,
-                        nowEpochMillis()
-                    )
+                    check(
+                        dao.updateOperationStatus(
+                            operationId,
+                            transition.operation.status.name,
+                            nowEpochMillis()
+                        ) == 1
+                    ) { "Expected exactly one operation row to enter DISPATCHING." }
                     RepositoryMutation.Applied(transition.operation)
                 }
             }
@@ -139,17 +141,21 @@ class RoomMultipartSendOperationRepository(
             )
             is SendTransition.Applied -> {
                 val updated = transition.operation
-                dao.updatePart(
-                    existingPart.copy(
-                        status = targetStatus.name,
-                        failureCode = targetFailureCode
-                    )
-                )
-                dao.updateOperationStatus(
-                    operationId,
-                    updated.status.name,
-                    nowEpochMillis()
-                )
+                check(
+                    dao.updatePart(
+                        existingPart.copy(
+                            status = targetStatus.name,
+                            failureCode = targetFailureCode
+                        )
+                    ) == 1
+                ) { "Expected exactly one pending part row to be updated." }
+                check(
+                    dao.updateOperationStatus(
+                        operationId,
+                        updated.status.name,
+                        nowEpochMillis()
+                    ) == 1
+                ) { "Expected exactly one operation row to be updated." }
                 RepositoryMutation.Applied(updated)
             }
         }
@@ -162,11 +168,13 @@ class RoomMultipartSendOperationRepository(
                 when (val transition = MultipartSendStateMachine.requireReconciliation(current)) {
                     is SendTransition.Rejected -> null
                     is SendTransition.Applied -> {
-                        dao.updateOperationStatus(
-                            entity.operationId,
-                            transition.operation.status.name,
-                            nowEpochMillis()
-                        )
+                        check(
+                            dao.updateOperationStatus(
+                                entity.operationId,
+                                transition.operation.status.name,
+                                nowEpochMillis()
+                            ) == 1
+                        ) { "Expected exactly one interrupted operation row to be reconciled." }
                         transition.operation
                     }
                 }
