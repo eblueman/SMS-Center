@@ -12,3 +12,10 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub و منابع | وضعیت |
 |---|---|---|---|
 | ACT-057 | پس از بازبینی مستندات امنیتی Android، معیارهای ساخت sent PendingIntent به Issue #25 افزوده شد: Intent صریح به receiver داخلی، هویت یکتا برای هر part با requestCode/ویژگی‌های filterEquals (نه صرفاً extras)، ترجیح FLAG_IMMUTABLE و FLAG_ONE_SHOT، و اعتبارسنجی operationId/partIndex با پردازش idempotent. این تغییر صرفاً تکمیل طراحی و معیار پذیرش است و به معنی پیاده‌سازی receiver یا persistence نیست. | [Issue #25](https://github.com/eblueman/SMS-Center/issues/25)، [PendingIntent API](https://developer.android.com/reference/android/app/PendingIntent)، [Intent security guidance](https://developer.android.com/guide/components/intents-filters)، [PendingIntent security risks](https://developer.android.com/privacy-and-security/risks/pending-intent) | PLANNED برای receiver و persistence؛ الزامات امنیتی طراحی مستند شد |
+
+
+### 2026-11-28 — طبقه‌بندی خطاهای synchronous در آداپتر Multipart
+
+| شناسه | فعالیت / خروجی | شواهد GitHub و CI | وضعیت |
+|---|---|---|---|
+| ACT-058 | SmsMultipartSender اکنون خطاهای synchronous شناخته‌شده هنگام divide و dispatch را به دسته‌های غیرحساس تبدیل می‌کند: نیاز به permission/role، پلتفرم/سرویس در دسترس نیست، argument/subscription نامعتبر و operation پشتیبانی‌نشده. متن exception وارد result نمی‌شود. سه تست جدید mapping و عدم افشای متن خطا را پوشش می‌دهند؛ مجموع تست‌های این فایل ۹ مورد است. PR #26 و Issue #25 به‌روز شدند. | [PR #26](https://github.com/eblueman/SMS-Center/pull/26)، [Issue #25](https://github.com/eblueman/SMS-Center/issues/25)، commit `dfd141d4dc7e80cfcbe37327462e373e042a6904` و `67c441d9c8aa4c562b5da3ed9c97938f0bad9cb7`، [CI Run #40](https://github.com/eblueman/SMS-Center/actions/runs/46099720415) | IN_PROGRESS؛ CI روی head جدید در حال اجراست؛ تست دستگاه/receiver/persistence همچنان باقی است |
