@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "SMS-Center"
-include(":app", ":core:domain")
+include(":app", ":core:domain", ":core:data")

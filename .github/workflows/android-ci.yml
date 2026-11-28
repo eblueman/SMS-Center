@@ -40,7 +40,7 @@ jobs:
         run: echo '497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7' 'gradle/wrapper/gradle-wrapper.jar' | sha256sum --check --strict
 
       - name: Verify Android project
-        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease :core:domain:test
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease :core:domain:test :core:data:assembleDebug :core:data:assembleDebugAndroidTest :core:data:lintDebug
 
       - name: Upload debug APK and verification reports
         if: success()
@@ -54,6 +54,7 @@ jobs:
             app/build/reports/lint-results-debug.html
             core/domain/build/reports/tests/test/**
             core/domain/build/test-results/test/**
+            core/data/schemas/**
           if-no-files-found: error
           retention-days: 14
 
@@ -89,7 +90,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-boot-timeout: 600
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest :core:data:connectedDebugAndroidTest
 
       - name: Upload instrumentation reports
         if: always()
@@ -99,5 +100,7 @@ jobs:
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
+            core/data/build/outputs/androidTest-results/connected/**
+            core/data/build/reports/androidTests/connected/**
           if-no-files-found: warn
           retention-days: 14
