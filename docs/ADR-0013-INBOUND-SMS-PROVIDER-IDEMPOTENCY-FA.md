@@ -14,7 +14,7 @@ Android permits applications to write SMS rows to the Telephony Provider only wh
 ## Decision
 
 1. Decode the `SMS_DELIVER` Intent through the public `Telephony.Sms.Intents.getMessagesFromIntent` API and convert it to the transient `InboundSmsCommand`.
-2. Verify telephony messaging support and verify `Telephony.Sms.getDefaultSmsPackage(context)` equals this package before reading or writing the system inbox.
+2. Verify `PackageManager.FEATURE_TELEPHONY` and verify `Telephony.Sms.getDefaultSmsPackage(context)` equals this package before reading or writing the system inbox. The app's minSdk is 26; `FEATURE_TELEPHONY_MESSAGING` was introduced in API 33 and must not be used as the only capability gate because it would reject supported API 26–32 devices.
 3. Query `Telephony.Sms.Inbox.CONTENT_URI` for an exact match on originating address, reassembled body, receive timestamp, and subscription ID. For an unknown subscription, match only provider rows whose subscription is unknown (negative or null).
 4. If a match exists, return a duplicate outcome and do not insert a second row.
 5. Otherwise insert the message into the official inbox URI with address, body, timestamp, unread/unseen state, inbox type, and the explicit subscription ID. Persist an unknown subscription as `INVALID_SUBSCRIPTION_ID`; never infer a default.
@@ -40,6 +40,7 @@ The provider query and insert are separate operations; Android exposes no transa
 - No local body/address mirror or content-derived identifier is created.
 - Provider exceptions are mapped to coarse result codes; exception text and message content are not logged.
 - Provider write remains blocked unless the app is the current Default SMS handler.
+- Runtime feature detection uses `FEATURE_TELEPHONY` (API 7+) to preserve the project's minSdk 26 compatibility; `FEATURE_TELEPHONY_MESSAGING` (API 33+) is not used as a mandatory gate.
 
 ## Current implementation boundary
 
