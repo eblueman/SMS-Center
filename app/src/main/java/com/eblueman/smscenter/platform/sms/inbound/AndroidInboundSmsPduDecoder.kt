@@ -11,9 +11,9 @@ import com.eblueman.smscenter.domain.inbound.InboundSmsSegment
  * Android boundary for SMS_DELIVER. PDU interpretation is delegated exclusively
  * to the public Telephony API; raw PDUs never leave this method or enter logs.
  */
-class AndroidInboundSmsPduDecoder {
+class AndroidInboundSmsPduDecoder : InboundSmsDecoder {
 
-    fun decode(intent: Intent): InboundSmsCommand {
+    override fun decode(intent: Intent): InboundSmsCommand {
         require(intent.action == Telephony.Sms.Intents.SMS_DELIVER_ACTION) {
             "Unexpected inbound SMS action."
         }
