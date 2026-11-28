@@ -294,3 +294,10 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub | وضعیت |
 |---|---|---|---|
 | ACT-053 | ایجاد شاخه مستقل `feat/android-multipart-sms-adapter` بر مبنای head فعلی PR #23 و Draft PR #26 به‌صورت stacked روی PR #23. افزوده شد: مرز `SmsPlatformGateway`، orchestration مستقل `SmsMultipartSender`، آداپتر `AndroidSmsManagerGateway` با تقسیم متن توسط `SmsManager.divideMessage()` و dispatch صرفاً از مسیر `sendMultipartTextMessage()`، انتخاب صریح `getSmsManagerForSubscriptionId()`، بررسی telephony feature و Default SMS role/SEND_SMS، و ۵ تست JVM fake-gateway. Issue #25 به `IN_PROGRESS` تغییر کرد. | [PR #26](https://github.com/eblueman/SMS-Center/pull/26)، [Issue #25](https://github.com/eblueman/SMS-Center/issues/25)، commit head: `6c7eabea41607306bd8e3003e344a5353febdece` | `IMPLEMENTED` برای اسکلت adapter/orchestration؛ CI هنوز در انتظار؛ receiver/persistence و اتصال callback به state machine، process recovery و آزمون دستگاه واقعی هنوز انجام نشده‌اند |
+
+
+### 2026-11-28 — ثبت ADR آداپتر Android و اصلاح API انتخاب Subscription
+
+| شناسه | فعالیت / خروجی | شواهد GitHub و منابع | وضعیت |
+|---|---|---|---|
+| ACT-054 | ADR-0006 برای مرزبندی adapter، SMS-only dispatch، نقش پیش‌فرض و بدهی callback/persistence ثبت شد. پس از بازبینی مستندات جاری Android، انتخاب SmsManager به API جدید `createForSubscriptionId()` در API 31+ منتقل شد و مسیر سازگار قدیمی فقط برای API 26–30 نگه داشته شد؛ snapshot قطعات نیز در برابر cast/mutation سخت‌سازی و تست مربوط افزوده شد. | [ADR-0006](https://github.com/eblueman/SMS-Center/blob/feat/android-multipart-sms-adapter/docs/ADR-0006-ANDROID-MULTIPART-SMS-ADAPTER-FA.md)، [PR #26](https://github.com/eblueman/SMS-Center/pull/26)، Android API reference: https://developer.android.com/reference/android/telephony/SmsManager | ADR: Proposed؛ کد اصلاح شد؛ CI Run #36 هنوز در حال اجرا در آخرین بازبینی بود |
