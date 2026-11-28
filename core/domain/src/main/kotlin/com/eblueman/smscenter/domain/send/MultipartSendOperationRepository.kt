@@ -39,12 +39,16 @@ interface MultipartSendOperationRepository {
     ): RepositoryMutation
 
     /**
-     * On startup, atomically moves every persisted DISPATCHING operation with
-     * unresolved parts to RECONCILIATION_REQUIRED. This is conservative:
-     * some operations may not actually have reached SmsManager before process
-     * death. Implementations must never enqueue these operations for resend.
+     * Startup-only recovery, executed before the application enables new SMS
+     * dispatches. QUEUED operations are terminalized as NOT_DISPATCHED because
+     * the platform boundary is only reachable after a durable DISPATCHING
+     * commit. DISPATCHING operations become RECONCILIATION_REQUIRED because
+     * process death cannot establish whether SmsManager was invoked.
+     *
+     * This method never resends an operation. Callers must serialize startup
+     * recovery before accepting new dispatch requests.
      */
-    fun reconcileInterruptedDispatches(): List<MultipartSendOperation>
+    fun reconcileInterruptedOperations(): List<MultipartSendOperation>
 
     /** Returns the latest durable snapshot, or null when no operation exists. */
     fun find(operationId: String): MultipartSendOperation?
