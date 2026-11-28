@@ -19,3 +19,10 @@
 | شناسه | فعالیت / خروجی | شواهد GitHub و CI | وضعیت |
 |---|---|---|---|
 | ACT-058 | SmsMultipartSender اکنون خطاهای synchronous شناخته‌شده هنگام divide و dispatch را به دسته‌های غیرحساس تبدیل می‌کند: نیاز به permission/role، پلتفرم/سرویس در دسترس نیست، argument/subscription نامعتبر و operation پشتیبانی‌نشده. متن exception وارد result نمی‌شود. سه تست جدید mapping و عدم افشای متن خطا را پوشش می‌دهند؛ مجموع تست‌های این فایل ۹ مورد است. PR #26 و Issue #25 به‌روز شدند. | [PR #26](https://github.com/eblueman/SMS-Center/pull/26)، [Issue #25](https://github.com/eblueman/SMS-Center/issues/25)، commit `dfd141d4dc7e80cfcbe37327462e373e042a6904` و `67c441d9c8aa4c562b5da3ed9c97938f0bad9cb7`، [CI Run #40](https://github.com/eblueman/SMS-Center/actions/runs/46099720415) | IN_PROGRESS؛ CI روی head جدید در حال اجراست؛ تست دستگاه/receiver/persistence همچنان باقی است |
+
+
+### 2026-11-28 — تفکیک کارهای callback و persistence به Issueهای مستقل
+
+| شناسه | فعالیت / خروجی | شواهد GitHub و CI | وضعیت |
+|---|---|---|---|
+| ACT-059 | برای کوچک‌سازی دامنه و امکان پذیرش مستقل، کارهای باقی‌مانده ارسال multipart تفکیک شدند: Issue #27 برای PendingIntent factory و receiver داخلی امن؛ Issue #28 برای ذخیره پایدار قبل از dispatch، ثبت idempotent callback و recovery بدون retry کورکورانه. Issue #25 به‌عنوان parent به‌روز شد و ارتباط زیرکارها را ثبت می‌کند. | [Issue #25](https://github.com/eblueman/SMS-Center/issues/25)، [Issue #27](https://github.com/eblueman/SMS-Center/issues/27)، [Issue #28](https://github.com/eblueman/SMS-Center/issues/28) | PLANNED؛ طراحی/معیار پذیرش ثبت شده، پیاده‌سازی شروع نشده |
