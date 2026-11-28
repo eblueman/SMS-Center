@@ -32,24 +32,24 @@ class AndroidInboundSmsPduDecoder : InboundSmsDecoder {
             "Malformed inbound SMS PDU entry."
         }
 
-        val messages = try {
-            Telephony.Sms.Intents.getMessagesFromIntent(intent)
+        val subscriptionId = extractInboundSubscriptionId(intent)
+        val segments = try {
+            val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
+            require(messages != null && messages.isNotEmpty() && messages.size == pdus.size) {
+                "Android returned an incomplete inbound SMS."
+            }
+            messages.map { message ->
+                InboundSmsSegment(
+                    originatingAddress = message.originatingAddress.orEmpty(),
+                    body = message.messageBody.orEmpty(),
+                    timestampMillis = message.timestampMillis,
+                    subscriptionId = subscriptionId
+                )
+            }
+        } catch (failure: IllegalArgumentException) {
+            throw failure
         } catch (_: RuntimeException) {
             throw IllegalArgumentException("Android could not decode the inbound SMS.")
-        }
-
-        require(messages != null && messages.isNotEmpty() && messages.size == pdus.size) {
-            "Android returned an incomplete inbound SMS."
-        }
-
-        val subscriptionId = extractInboundSubscriptionId(intent)
-        val segments = messages.map { message ->
-            InboundSmsSegment(
-                originatingAddress = message.originatingAddress.orEmpty(),
-                body = message.messageBody.orEmpty(),
-                timestampMillis = message.timestampMillis,
-                subscriptionId = subscriptionId
-            )
         }
 
         return InboundSmsCommand.fromSegments(segments)
