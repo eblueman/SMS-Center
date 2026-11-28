@@ -114,7 +114,7 @@ class RoomMultipartSendOperationRepositoryTest {
     }
 
     @Test
-    fun interruptedDispatchIsReconciledAndNeverQueuedAgain() {
+    fun startupRecoveryTerminalizesQueuedAndReconcilesDispatchingWithoutResend() {
         val name = "sms-center-recovery-test.db"
         context.deleteDatabase(name)
         database.close()
@@ -125,8 +125,9 @@ class RoomMultipartSendOperationRepositoryTest {
             name
         ).build()
         repository = RoomMultipartSendOperationRepository(database) { 200L }
-        repository.insertQueued(queuedOperation("recover"))
-        repository.beginDispatch("recover")
+        repository.insertQueued(queuedOperation("recover-queued"))
+        repository.insertQueued(queuedOperation("recover-dispatching"))
+        repository.beginDispatch("recover-dispatching")
         database.close()
 
         database = Room.databaseBuilder(
@@ -136,15 +137,21 @@ class RoomMultipartSendOperationRepositoryTest {
         ).build()
         repository = RoomMultipartSendOperationRepository(database) { 300L }
 
-        val recovered = repository.reconcileInterruptedDispatches()
-        assertEquals(1, recovered.size)
-        assertEquals(MultipartSendStatus.RECONCILIATION_REQUIRED, recovered.single().status)
+        val recovered = repository.reconcileInterruptedOperations()
+        assertEquals(2, recovered.size)
+        assertEquals(
+            MultipartSendStatus.NOT_DISPATCHED,
+            repository.find("recover-queued")?.status
+        )
         assertEquals(
             MultipartSendStatus.RECONCILIATION_REQUIRED,
-            repository.find("recover")?.status
+            repository.find("recover-dispatching")?.status
         )
         assertTrue(
-            repository.beginDispatch("recover") is RepositoryMutation.Rejected
+            repository.beginDispatch("recover-queued") is RepositoryMutation.Rejected
+        )
+        assertTrue(
+            repository.beginDispatch("recover-dispatching") is RepositoryMutation.Rejected
         )
         database.close()
         context.deleteDatabase(name)
@@ -154,7 +161,7 @@ class RoomMultipartSendOperationRepositoryTest {
     fun callbackCanResolveAnInterruptedOperationWithoutReopeningDispatch() {
         repository.insertQueued(queuedOperation("late-callback"))
         repository.beginDispatch("late-callback")
-        repository.reconcileInterruptedDispatches()
+        repository.reconcileInterruptedOperations()
 
         val result = repository.recordPartCallback(
             "late-callback", 0, SmsPartCallbackResult.SentToNetwork
