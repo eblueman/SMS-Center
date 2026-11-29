@@ -103,7 +103,7 @@ jobs:
           print("Gradle Wrapper JAR checksum: OK")
           PY
 
-      - name: Run inbound PDU decoder tests on API 36 emulator
+      - name: Run app and data instrumentation tests on API 36 emulator
         uses: ReactiveCircus/android-emulator-runner@e89f39f1abbbd05b1113a29cf4db69e7540cae5a
         with:
           api-level: 36
@@ -113,7 +113,7 @@ jobs:
           cores: 4
           disable-animations: true
           emulator-boot-timeout: 900
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.eblueman.smscenter.platform.sms.inbound.AndroidInboundSmsPduDecoderTest
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest :core:data:connectedDebugAndroidTest
 
       - name: Upload PDU instrumentation reports
         if: always()
