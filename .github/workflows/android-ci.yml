@@ -40,7 +40,7 @@ jobs:
         run: echo '497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7' 'gradle/wrapper/gradle-wrapper.jar' | sha256sum --check --strict
 
       - name: Verify Android project
-        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease :core:domain:test :core:data:assembleDebug :core:data:assembleDebugAndroidTest :core:data:lintDebug
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease :core:domain:test :core:data:assembleDebug :core:data:assembleDebugAndroidTest :core:data:lintDebug :core:mms-pdu:assembleDebug :core:mms-pdu:assembleDebugAndroidTest :core:mms-pdu:lintDebug
 
       - name: Upload debug APK and verification reports
         if: success()
@@ -93,7 +93,7 @@ jobs:
           cores: 4
           disable-animations: true
           emulator-boot-timeout: 1200
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.eblueman.smscenter.platform.sms.inbound.AndroidInboundSmsPduDecoderTest
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest :core:mms-pdu:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.eblueman.smscenter.platform.sms.inbound.AndroidInboundSmsPduDecoderTest
 
       - name: Upload PDU instrumentation reports
         if: always()
@@ -103,6 +103,8 @@ jobs:
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
+            core/mms-pdu/build/outputs/androidTest-results/connected/**
+            core/mms-pdu/build/reports/androidTests/connected/**
           if-no-files-found: warn
           retention-days: 14
 
