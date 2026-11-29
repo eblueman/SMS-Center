@@ -1,0 +1,229 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ * Copyright (C) 2026 OpenAI
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.eblueman.smscenter.mms.pdu;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import android.content.Context;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+@RunWith(AndroidJUnit4.class)
+public class MmsPduParserHardeningTest {
+
+    private static byte[] ascii(String value) {
+        return value.getBytes(StandardCharsets.US_ASCII);
+    }
+
+    private static Context targetContext() {
+        return InstrumentationRegistry.getInstrumentation().getTargetContext();
+    }
+
+    private static NotificationInd createNotification() throws Exception {
+        NotificationInd notification = new NotificationInd();
+        notification.setTransactionId(ascii("tx-2026-01"));
+        notification.setMmsVersion(PduHeaders.MMS_VERSION_1_2);
+        notification.setFrom(new EncodedStringValue(ascii("+15551234567")));
+        notification.setMessageClass(ascii(PduHeaders.MESSAGE_CLASS_PERSONAL_STR));
+        notification.setMessageSize(4096);
+        notification.setExpiry(3600);
+        notification.setContentLocation(ascii("https://mmsc.example.invalid/mms/opaque"));
+        return notification;
+    }
+
+    private static SendReq createSendRequest(int partCount, String prefix) throws Exception {
+        SendReq request = new SendReq();
+        request.setTo(new EncodedStringValue[] {
+                new EncodedStringValue(ascii("+15557654321"))
+        });
+        PduBody body = new PduBody();
+        for (int i = 0; i < partCount; i++) {
+            PduPart part = new PduPart();
+            part.setContentType(ascii(i % 2 == 0 ? "text/plain" : "application/octet-stream"));
+            part.setContentId(ascii("<" + prefix + "-" + i + ">"));
+            part.setContentLocation(ascii(prefix + "-" + i + ".bin"));
+            part.setData(ascii("part-" + i));
+            body.addPart(part);
+        }
+        request.setBody(body);
+        return request;
+    }
+
+    @Test
+    public void parsesValidNotificationInd() throws Exception {
+        NotificationInd input = createNotification();
+        byte[] encoded = new PduComposer(targetContext(), input).make();
+        assertNotNull(encoded);
+
+        NotificationInd parsed = new MmsPduParser().parseNotificationInd(encoded);
+        assertNotNull(parsed);
+        assertArrayEquals(input.getTransactionId(), parsed.getTransactionId());
+        assertArrayEquals(input.getContentLocation(), parsed.getContentLocation());
+        assertEquals(input.getMessageSize(), parsed.getMessageSize());
+        assertEquals(input.getExpiry(), parsed.getExpiry());
+    }
+
+    @Test
+    public void parsesMultipartBodyAndPreservesPartCount() throws Exception {
+        SendReq input = createSendRequest(2, "roundtrip");
+        byte[] encoded = new PduComposer(targetContext(), input).make();
+        assertNotNull(encoded);
+
+        GenericPdu parsed = new PduParser(encoded, false).parse();
+        assertTrue(parsed instanceof SendReq);
+        assertNotNull(((SendReq) parsed).getBody());
+        assertEquals(2, ((SendReq) parsed).getBody().getPartsNum());
+    }
+
+    @Test
+    public void rejectsPartCountAboveProductLimit() throws Exception {
+        SendReq input = createSendRequest(65, "too-many");
+        byte[] encoded = new PduComposer(targetContext(), input).make();
+        assertNotNull(encoded);
+        assertNull(new PduParser(encoded, false).parse());
+    }
+
+    @Test
+    public void rejectsInputAboveHardByteLimit() {
+        byte[] oversized = new byte[MmsPduParser.MAX_PDU_BYTES + 1];
+        assertNull(new MmsPduParser().parseNotificationInd(oversized));
+    }
+
+    @Test
+    public void rejectsMalformedHugePartHeaderWithoutAllocation() {
+        byte[] pduData = new byte[] {
+                (byte) 0x8C, (byte) 0x80,
+                (byte) 0x98, (byte) '1', (byte) '2', (byte) '3', (byte) 0x00,
+                (byte) 0x8D, (byte) 0x90,
+                (byte) 0x89, (byte) 0x01, (byte) 0x81,
+                (byte) 0x84, (byte) 0xA3,
+                (byte) 0x01,
+                (byte) 0x87, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0x7F,
+                (byte) 0x00,
+                (byte) 0x83
+        };
+        assertNull(new PduParser(pduData, false).parse());
+    }
+
+    @Test
+    public void rejectsInvalidContentTypeIndexWithoutArrayBoundsFailure() {
+        byte[] pduData = new byte[] {
+                (byte) 0x8C, (byte) 0x80,
+                (byte) 0x98, (byte) '1', (byte) '2', (byte) '3', (byte) 0x00,
+                (byte) 0x8D, (byte) 0x90,
+                (byte) 0x89, (byte) 0x01, (byte) 0x81,
+                (byte) 0x84, (byte) 0xD3
+        };
+        try {
+            new PduParser(pduData, false).parse();
+        } catch (ArrayIndexOutOfBoundsException error) {
+            fail("Malformed content type must not escape as ArrayIndexOutOfBoundsException");
+        }
+    }
+
+    @Test
+    public void malformedElementDescriptorDoesNotThrowNullPointer() {
+        byte[] pduData = new byte[] {
+                (byte) 0x8C, (byte) 0x80,
+                (byte) 0x98, (byte) '1', (byte) '2', (byte) '3', (byte) 0x00,
+                (byte) 0x8D, (byte) 0x90,
+                (byte) 0x89, (byte) 0x01, (byte) 0x81,
+                (byte) 0x84, (byte) 0xA3,
+                (byte) 0xB2, (byte) 0x03, (byte) 0xA3, (byte) 0x83, (byte) 0x80
+        };
+        try {
+            new PduParser(pduData, false).parse();
+        } catch (NullPointerException error) {
+            fail("Malformed element descriptor must not escape as NullPointerException");
+        }
+    }
+
+    @Test
+    public void emptyCharsetDoesNotThrowNullPointer() {
+        byte[] pduData = new byte[] {
+                (byte) 0x8C, (byte) 0x80,
+                (byte) 0x98, (byte) '1', (byte) '2', (byte) '3', (byte) 0x00,
+                (byte) 0x8D, (byte) 0x90,
+                (byte) 0x89, (byte) 0x01, (byte) 0x81,
+                (byte) 0x84, (byte) 0x03, (byte) 0xA3, (byte) 0x81, (byte) 0x00
+        };
+        try {
+            new PduParser(pduData, false).parse();
+        } catch (NullPointerException error) {
+            fail("Empty charset must not escape as NullPointerException");
+        }
+    }
+
+    @Test
+    public void negativeContentTypeLengthDoesNotCauseOutOfMemory() {
+        byte[] pdu = new byte[] {
+                (byte) 0x84, (byte) 0x1F, (byte) 0x88, (byte) 0x80,
+                (byte) 0x80, (byte) 0x80, (byte) 0x00, (byte) 0x83
+        };
+        try {
+            new PduParser(pdu, false).parse();
+        } catch (OutOfMemoryError error) {
+            fail("Negative content type length must not cause allocation");
+        }
+    }
+
+    @Test
+    public void parserInstancesDoNotShareMutableContentTypeState() throws Exception {
+        byte[] first = new PduComposer(targetContext(), createSendRequest(2, "first")).make();
+        byte[] second = new PduComposer(targetContext(), createSendRequest(3, "second")).make();
+        assertNotNull(first);
+        assertNotNull(second);
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            List<Callable<Boolean>> tasks = new ArrayList<>();
+            for (int i = 0; i < 40; i++) {
+                final boolean useFirst = (i % 2 == 0);
+                tasks.add(() -> {
+                    byte[] source = useFirst ? first : second;
+                    GenericPdu parsed = new PduParser(source, false).parse();
+                    if (!(parsed instanceof SendReq)) return false;
+                    int expected = useFirst ? 2 : 3;
+                    return ((SendReq) parsed).getBody().getPartsNum() == expected;
+                });
+            }
+            for (Future<Boolean> result : executor.invokeAll(tasks)) {
+                assertTrue(result.get());
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+}
