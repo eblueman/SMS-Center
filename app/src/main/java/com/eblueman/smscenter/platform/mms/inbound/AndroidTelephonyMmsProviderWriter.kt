@@ -26,7 +26,8 @@ import com.eblueman.smscenter.domain.inbound.mms.ValidatedInboundMms
  */
 class AndroidTelephonyMmsProviderWriter(
     context: Context,
-    private val resolver: ContentResolver = context.contentResolver
+    private val resolver: ContentResolver = context.contentResolver,
+    private val smsRoleEligibilityCheck: (() -> Unit)? = null
 ) {
     private val appContext = context.applicationContext
 
@@ -140,6 +141,10 @@ class AndroidTelephonyMmsProviderWriter(
     }
 
     private fun requireDefaultSmsEligibility() {
+        smsRoleEligibilityCheck?.let {
+            it()
+            return
+        }
         check(appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
             "Telephony radio support is not available on this device."
         }
