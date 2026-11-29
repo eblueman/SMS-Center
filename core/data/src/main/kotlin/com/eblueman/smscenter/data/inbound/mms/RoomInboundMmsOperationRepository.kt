@@ -115,7 +115,13 @@ class RoomInboundMmsOperationRepository(
                 uri.query == null &&
                 uri.fragment == null &&
                 uri.pathSegments.isNotEmpty() &&
-                uri.pathSegments.none { it.isBlank() }
+                uri.pathSegments.all { segment ->
+                    segment.isNotBlank() &&
+                        segment != "." &&
+                        segment != ".." &&
+                        '/' !in segment &&
+                        '\\\\' !in segment
+                }
         ) { "Download URI must belong to the configured app-private provider." }
 
         return database.runInTransaction(Callable {
