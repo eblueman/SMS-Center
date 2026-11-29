@@ -113,45 +113,7 @@ jobs:
           cores: 4
           disable-animations: true
           emulator-boot-timeout: 900
-          script: |
-            set -euo pipefail
-            for attempt in $(seq 1 120); do
-              booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
-              package_service="$(adb shell service check package 2>/dev/null || true)"
-              if [ "$booted" = "1" ] && echo "$package_service" | grep -q "found"; then
-                break
-              fi
-              sleep 5
-            done
-            test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
-            adb shell service check package | grep -q "found"
-            adb shell cmd package list packages >/dev/null
-            ./gradlew --no-daemon :app:connectedDebugAndroidTest :core:mms-pdu:connectedDebugAndroidTest
-            python3 - <<'PY'
-            import glob
-            import sys
-            import xml.etree.ElementTree as ET
-
-            def verify(module, pattern):
-                paths = glob.glob(pattern, recursive=True)
-                tests = failures = errors = 0
-                for path in paths:
-                    try:
-                        root = ET.parse(path).getroot()
-                    except (ET.ParseError, OSError):
-                        continue
-                    tests += int(root.attrib.get("tests", "0"))
-                    failures += int(root.attrib.get("failures", "0"))
-                    errors += int(root.attrib.get("errors", "0"))
-                if tests < 1:
-                    sys.exit(f"{module}: zero instrumentation tests executed")
-                if failures or errors:
-                    sys.exit(f"{module}: {failures} failures and {errors} errors")
-                print(f"{module}: {tests} instrumentation tests executed; no failures")
-            
-            verify("app", "app/build/outputs/androidTest-results/connected/**/*.xml")
-            verify("core:mms-pdu", "core/mms-pdu/build/outputs/androidTest-results/connected/**/*.xml")
-            PY
+          script: bash .github/scripts/run-pdu-instrumentation.sh
 
       - name: Upload PDU instrumentation reports
         if: always()
