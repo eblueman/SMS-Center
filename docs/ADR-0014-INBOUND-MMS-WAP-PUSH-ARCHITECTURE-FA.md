@@ -264,3 +264,21 @@ Receiver آینده فقط پیام‌های MMS WAP Push را می‌پذیرد
   - AOSP MmsService import path (internal reference only): https://android.googlesource.com/platform/packages/services/Mms/+/refs/heads/master/src/com/android/mms/service/MmsService.java
 
 این بررسی parser را برای پیاده‌سازی انتخاب‌پذیر می‌کند، اما تا pin شدن commit، بررسی license/dependency، audit CVE، fuzz و تست Telephony Provider، این گزینه هنوز Approved نیست.
+
+
+### اصلاحیهٔ API 36: MmsManager سیستمی hidden است — 2026-11-29
+
+بازبینی SDK surface و source نشان داد `android.telephony.MmsManager` در source framework دارای annotation `@hide` است؛ بنابراین حتی اگر framework آن را به‌عنوان system service ارائه کند، برنامهٔ third-party مجاز به فراخوانی مستقیم یا reflection آن نیست.
+
+تصمیم اجرایی:
+- مسیر مجاز برنامه همچنان API عمومی `SmsManager.downloadMultimediaMessage` است؛ این متد در API 36 deprecated شده و framework آن را به MmsManager داخلی delegate می‌کند، اما تا وقتی جایگزین public SDK وجود ندارد، استفاده از API عمومی deprecated بهتر از hidden API است.
+- API 31+: `context.getSystemService(SmsManager::class.java).createForSubscriptionId(subId)`.
+- API 26–30: `SmsManager.getSmsManagerForSubscriptionId(subId)`.
+- هیچ فراخوانی مستقیم به `Context.MMS_SERVICE`، `android.telephony.MmsManager`، `IMms`، `ServiceManager` یا reflection مجاز نیست.
+- overload دارای `messageId` از API 31 در public SmsManager موجود است؛ فقط شناسهٔ row محلی و غیرحساس به آن داده می‌شود.
+- feature gate همان قرارداد بخش 6 است: API 33+ از `FEATURE_TELEPHONY_MESSAGING` استفاده می‌کند؛ API 26–32 از `FEATURE_TELEPHONY` فقط به‌عنوان gate اولیه استفاده کرده و `UnsupportedOperationException` را fail-closed مدیریت می‌کند.
+
+منابع:
+- Public SmsManager API و deprecation: https://developer.android.com/reference/android/telephony/SmsManager
+- Framework MmsManager با annotation `@hide`: https://android.googlesource.com/platform/frameworks/base/+/main/mms/java/android/telephony/MmsManager.java
+- API diff مربوط به MmsManager در framework: https://android.googlesource.com/platform/frameworks/base/%2B/adb9ce4ffe87c91cd0cc35ac1d30bc17ce316661%5E2..adb9ce4ffe87c91cd0cc35ac1d30bc17ce316661/
