@@ -11,13 +11,13 @@ The journal records progress across process death between WAP Push receipt, noti
 The journal must never contain raw PDU bytes, phone numbers, subject text, message body, or sender-controlled Content-Location. It stores only:
 - an opaque operation ID;
 - explicit subscription ID;
-- SHA-256 digest of the subscription-scoped transaction ID;
+- subscription-scoped HMAC-SHA256 token of the transaction ID, keyed by a non-exportable Android Keystore key;
 - state and attempt count;
 - app-private download content URI;
 - Telephony Provider message URI after persistence;
 - failure code and timestamps.
 
-The raw transaction ID is not persisted. Deduplication is scoped by the composite unique key `(subscription_id, transaction_id_digest)`. An absent transaction ID cannot be safely deduplicated and must be rejected before journal insertion.
+The raw transaction ID and HMAC key are not persisted in Room. The digest is a device-local pseudonymous token, not an anonymized identifier; database access and retention still require privacy controls. If the Keystore key is lost (for example, after an unsupported restore), existing operations remain addressable by operation ID, but new notifications may not deduplicate against old rows. Deduplication is scoped by the composite unique key `(subscription_id, transaction_id_digest)`. An absent transaction ID cannot be safely deduplicated and must be rejected before journal insertion.
 
 ## 2. State model
 
