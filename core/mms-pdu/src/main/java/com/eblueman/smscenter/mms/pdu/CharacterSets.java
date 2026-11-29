@@ -404,7 +404,7 @@ public class CharacterSets {
         // Create the HashMaps.
         MIBENUM_TO_NAME_MAP = new SparseArray<String>();
         NAME_TO_MIBENUM_MAP = new HashMap<String, Integer>();
-        assert (MIBENUM_NUMBERS.length == MIME_NAMES.length);
+        if (MIBENUM_NUMBERS.length != MIME_NAMES.length) throw new IllegalStateException("Character set table mismatch");
         final int count = MIBENUM_NUMBERS.length - 1;
         for (int i = 0; i <= count; i++) {
             MIBENUM_TO_NAME_MAP.put(MIBENUM_NUMBERS[i], MIME_NAMES[i]);
