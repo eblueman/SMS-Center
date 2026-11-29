@@ -16,11 +16,13 @@
 
 - ValidatedInboundMms: snapshot معتبر یک عملیات ذخیره‌سازی RetrieveConf.
 - InboundMmsAddress: آدرس با نقش FROM/TO/CC/BCC.
-- InboundMmsPart: metadata بخش به‌همراه payload کپی‌شده و stream قابل بازگشایی.
+- InboundMmsPart: metadata بخش با payload باینری کپی‌شده و stream قابل بازگشایی، یا متن inline برای text/plain و application/smil.
 - ایجاد message فقط با subscription ID صریح و غیرمنفی مجاز است.
 - دقیقاً یک آدرس FROM لازم است.
 - لیست‌ها پس از ساخت به‌صورت unmodifiable نگهداری می‌شوند.
-- payload ورودی در زمان ساخت کپی می‌شود و آرایهٔ داخلی به caller ارائه نمی‌شود.
+- payload باینری ورودی در زمان ساخت کپی می‌شود و آرایهٔ داخلی به caller ارائه نمی‌شود؛ متن و SMIL به‌صورت textContent نگهداری می‌شوند.
+- text/plain و application/smil باید از مسیر ستون TEXT ذخیره شوند؛ openStream برای این دو نوع مجاز نیست. سایر MIMEها payload باینری دارند.
+- charset و content-disposition هر part حفظ و محدود می‌شوند.
 - نام فایل فقط metadata است؛ مسیر یا separator در آن پذیرفته نمی‌شود.
 
 ## سقف‌های فعلی قرارداد
@@ -46,8 +48,8 @@
 2. Content-Location مربوط به دانلود Notification-Ind باید جداگانه با policy سخت‌گیرانهٔ URL در ADR-0014 اعتبارسنجی شود؛ این مدل آن را به URL دانلود تبدیل یا resolve نمی‌کند.
 3. MmsMessageWriter باید یک message row بسازد و subscription ID را در همان insert صریح بنویسد.
 4. MmsAddressWriter باید فقط address rowهای معتبر را به message ID همان عملیات متصل کند.
-5. MmsPartWriter باید part row را از URI بازگشتی Provider ایجاد کند و payload را فقط با ContentResolver.openOutputStream(partUri) بنویسد.
-6. استفاده از _data، URI-to-path، نام فایل برای ساخت مسیر، File بر اساس ورودی فرستنده و Provider write بدون subscription صریح ممنوع است.
+5. MmsPartWriter باید part row را از URI بازگشتی Provider ایجاد کند. برای text/plain و application/smil مقدار TEXT را بنویسد؛ برای partهای باینری payload را فقط با ContentResolver.openOutputStream(partItemUri) بنویسد.
+6. استفاده از _data، URI-to-path، نام فایل برای ساخت مسیر، File بر اساس ورودی فرستنده و Provider write بدون subscription صریح ممنوع است. AOSP Provider خودش برای part باینری مسیر خصوصی می‌سازد؛ Content-Location خام نباید بدون سیاست basename امن به آن داده شود.
 7. چون عملیات Provider تراکنش اتمیک مشترک ندارند، writer باید URI/ID هر row ایجادشده را در یک ledger موقت عملیات ثبت کند و در شکست، cleanup معکوس و best-effort انجام دهد.
 8. شکست cleanup باید نتیجهٔ جداگانه و قابل reconciliation باشد؛ موفقیت ناقص نباید به‌عنوان پیام کامل گزارش شود.
 9. پیام فقط پس از درج message، address و تمام partها و موفقیت close streamها قابل اعلام به UI است.
@@ -59,6 +61,7 @@
 - نبود دقیقاً یک FROM رد می‌شود.
 - تعداد part بیش از حد رد می‌شود.
 - filename دارای path separator رد می‌شود.
+- text/plain و SMIL از payload باینری جدا شده‌اند؛ charset/disposition حفظ می‌شود.
 - payload با تغییر آرایهٔ ورودی تغییر نمی‌کند.
 - stream هر بار از ابتدا قابل خواندن است.
 - collectionهای معتبر از طریق cast قابل تغییر نیستند.
