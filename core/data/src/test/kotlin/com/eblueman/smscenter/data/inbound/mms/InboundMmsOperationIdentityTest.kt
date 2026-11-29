@@ -70,6 +70,24 @@ class InboundMmsOperationIdentityTest {
     }
 
     @Test
+    fun entityRejectsUnknownPersistedState() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            InboundMmsOperationEntity(
+                operationId = "op",
+                subscriptionId = 1,
+                transactionIdDigest = "a".repeat(64),
+                status = "unknown",
+                downloadContentUri = null,
+                providerMessageUri = null,
+                failureCode = null,
+                attemptCount = 0,
+                createdAtEpochMillis = 1L,
+                updatedAtEpochMillis = 1L
+            )
+        }
+    }
+
+    @Test
     fun stateMachineAllowsOnlyDeclaredTransitions() {
         assertTrue(
             InboundMmsOperationStatus.RECEIVED.canTransitionTo(
