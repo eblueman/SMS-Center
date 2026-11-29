@@ -205,7 +205,7 @@ private fun isValidMimeType(value: String): Boolean {
     if (slash <= 0 || slash != value.lastIndexOf('/') || slash == value.lastIndex) {
         return false
     }
-    return value.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "!#\\    return value.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "!#return value.all { it.isLetterOrDigit() || it in "!#$&^_.+-/" }^_.+-/" }
+    return value.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "!#$&^_.+-/" }
 ^_.+-/" }
 }
 
