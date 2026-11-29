@@ -8,8 +8,12 @@ package com.eblueman.smscenter.mms.pdu;
  */
 public final class MmsPduParser {
     public static final int MAX_PDU_BYTES = 8 * 1024 * 1024;
+    public static final int MAX_NOTIFICATION_PDU_BYTES = 64 * 1024;
 
     public NotificationInd parseNotificationInd(byte[] pdu) {
+        if (pdu == null || pdu.length == 0 || pdu.length > MAX_NOTIFICATION_PDU_BYTES) {
+            return null;
+        }
         GenericPdu parsed = parse(pdu, false);
         return parsed instanceof NotificationInd ? (NotificationInd) parsed : null;
     }
