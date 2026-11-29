@@ -42,7 +42,9 @@ class AndroidSmsSentPendingIntentFactory(
         subscriptionId: Int
     ) {
         val callbackIntent = callbackIntent(operationId, partIndex, subscriptionId)
-        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE
+        val flags = PendingIntent.FLAG_IMMUTABLE or
+            PendingIntent.FLAG_ONE_SHOT or
+            PendingIntent.FLAG_NO_CREATE
         PendingIntent.getBroadcast(context, partIndex, callbackIntent, flags)?.cancel()
     }
 
