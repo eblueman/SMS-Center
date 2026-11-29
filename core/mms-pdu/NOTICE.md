@@ -1,0 +1,15 @@
+# MMS PDU parser source provenance
+
+This module evaluates and hardens parser/model code derived from the Android Open Source Project (AOSP) Messaging application.
+
+Upstream source tree:
+- Repository: https://android.googlesource.com/platform/packages/apps/Messaging
+- Directory: `src/com/android/messaging/mmslib/pdu/`
+- Gitiles tree SHA observed during audit: `baa1ebce7c84fb8aa475478d0c66633dfe86b6d5`
+- Source files are distributed under Apache License 2.0. Original copyright and license headers are preserved in each imported source file.
+
+The source is renamed into the application namespace and is not a call to Android hidden APIs. Imported code is not approved for production use until Issue #48 acceptance criteria pass, including immutable source pinning, security hardening, fuzzing, and provider/device tests.
+
+Security reference:
+- Android Security Bulletin November 2026: https://source.android.com/docs/security/bulletin/2026/2026-11-01/
+- CVE-2026-58814 patched framework parser source: https://android.googlesource.com/platform/frameworks/base/+/android14-security-release/telephony/common/com/google/android/mms/pdu/PduParser.java
