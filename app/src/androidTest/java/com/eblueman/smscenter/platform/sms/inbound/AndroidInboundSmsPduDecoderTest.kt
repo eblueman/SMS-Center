@@ -102,6 +102,36 @@ class AndroidInboundSmsPduDecoderTest {
     }
 
     @Test
+    fun decodesMultipartThreeGppSegmentsInPlatformSuppliedOrder() {
+        // Two valid concatenated SMS segments from AOSP GsmSmsTest.testMultipart():
+        // https://android.googlesource.com/platform/frameworks/base/+/b49a73dfc4c9817bba1f227e9330555acdf9b56f/telephony/tests/telephonytests/src/com/android/internal/telephony/GsmSmsTest.java
+        val first = hexToBytes(
+            "07916163838408F6440B816105224431F700007060217175830AA0050003" +
+                "00020162B1582C168BC562B1582C168BC562B1582C168BC562B1582C" +
+                "168BC562B1582C168BC562B1582C168BC562B1582C168BC562B1582C" +
+                "168BC562B1582C168BC562B1582C168BC562B1582C168BC562B1582C" +
+                "168BC562B1582C168BC562B1582C168BC562B1582C168BC562B1582C" +
+                "168BC562B1582C168BC562B1582C168BC562B1582C168BC562"
+        )
+        val second = hexToBytes(
+            "07916163838408F6440B816105224431F700007060217185000A23050003" +
+                "00020262B1582C168BC96432994C2693C96432994C2693C96432990C"
+        )
+        val intent = smsDeliverIntent(SmsMessage.FORMAT_3GPP)
+            .putExtra("pdus", arrayOf(first, second) as java.io.Serializable)
+            .putExtra("subscription", 17L)
+
+        val command = decoder.decode(intent)
+
+        val firstSegmentBody = "1".repeat(153)
+        val secondSegmentBody = "1111111222222222222222222222"
+        assertEquals(firstSegmentBody + secondSegmentBody, command.body)
+        assertEquals(2, command.segmentCount)
+        assertEquals("+16505551111", command.originatingAddress)
+        assertEquals(17, command.subscriptionId)
+    }
+
+    @Test
     fun readsOptionalLongSubscriptionExtraFromSmsDeliver() {
         val intent = Intent(Telephony.Sms.Intents.SMS_DELIVER_ACTION)
             .putExtra("subscription", 17L)
