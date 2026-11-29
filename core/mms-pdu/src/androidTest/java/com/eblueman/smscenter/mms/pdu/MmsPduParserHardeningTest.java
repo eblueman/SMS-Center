@@ -295,6 +295,25 @@ public class MmsPduParserHardeningTest {
     }
 
     @Test
+    public void rejectsContentTypeParameterThatExceedsDeclaredLength() {
+        // The Content-Type declares two bytes after its media type, but the
+        // parameter's WAP text string consumes three bytes (including NUL).
+        // The parser must reject it instead of accepting a type after crossing
+        // the declared parameter boundary.
+        byte[] malformed = new byte[] {
+                (byte) 0x02,
+                (byte) 0x80,
+                (byte) PduPart.P_TYPE,
+                (byte) 'x',
+                (byte) 0x00
+        };
+
+        assertNull(PduParser.parseContentType(
+                new java.io.ByteArrayInputStream(malformed),
+                new android.util.SparseArray<>()));
+    }
+
+    @Test
     public void deterministicMalformedInputStressDoesNotCrashOrExhaustMemory() {
         Random random = new Random(0x51A5C0DE);
         MmsPduParser parser = new MmsPduParser();
