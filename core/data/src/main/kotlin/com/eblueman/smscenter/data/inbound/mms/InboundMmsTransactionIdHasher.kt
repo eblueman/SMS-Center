@@ -63,7 +63,7 @@ object InboundMmsOperationIdentity {
     ): String {
         require(subscriptionId >= 0) { "Subscription ID must be explicit and non-negative." }
         val transactionBytes = transactionId.toByteArray(StandardCharsets.UTF_8)
-        require(transactionBytes.isNotEmpty() && transactionBytes.size <= MAX_TRANSACTION_ID_BYTES) {
+        require(transactionId.isNotBlank() && transactionBytes.size <= MAX_TRANSACTION_ID_BYTES) {
             "Transaction ID is empty or exceeds the byte limit."
         }
         require(transactionId.none { it.isISOControl() }) {
