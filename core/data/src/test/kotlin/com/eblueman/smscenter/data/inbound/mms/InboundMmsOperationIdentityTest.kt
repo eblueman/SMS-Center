@@ -5,15 +5,18 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import javax.crypto.spec.SecretKeySpec
 
 class InboundMmsOperationIdentityTest {
 
+    private val key = SecretKeySpec(ByteArray(32) { it.toByte() }, "HmacSHA256")
+
     @Test
     fun digestIsStableAndScopedToSubscription() {
-        val first = InboundMmsOperationIdentity.transactionIdDigest(3, "tx-001")
+        val first = InboundMmsOperationIdentity.transactionIdDigest(3, "tx-001", key)
         val second = InboundMmsOperationIdentity.transactionIdDigest(3, "tx-001")
         val otherSubscription =
-            InboundMmsOperationIdentity.transactionIdDigest(4, "tx-001")
+            InboundMmsOperationIdentity.transactionIdDigest(4, "tx-001", key)
 
         assertEquals(64, first.length)
         assertEquals(first, second)
@@ -23,7 +26,7 @@ class InboundMmsOperationIdentityTest {
     @Test
     fun digestDoesNotExposeRawTransactionId() {
         val transactionId = "carrier-private-token-42"
-        val digest = InboundMmsOperationIdentity.transactionIdDigest(1, transactionId)
+        val digest = InboundMmsOperationIdentity.transactionIdDigest(1, transactionId, key)
 
         assertFalse(digest.contains(transactionId))
         assertTrue(digest.matches(Regex("^[0-9a-f]{64}$")))
@@ -32,20 +35,20 @@ class InboundMmsOperationIdentityTest {
     @Test
     fun rejectsMissingOrOversizedTransactionId() {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
-            InboundMmsOperationIdentity.transactionIdDigest(1, "")
+            InboundMmsOperationIdentity.transactionIdDigest(1, "", key)
         }
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
-            InboundMmsOperationIdentity.transactionIdDigest(1, "x".repeat(129))
+            InboundMmsOperationIdentity.transactionIdDigest(1, "x".repeat(129), key)
         }
     }
 
     @Test
     fun rejectsInvalidSubscriptionAndControlCharacters() {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
-            InboundMmsOperationIdentity.transactionIdDigest(-1, "tx")
+            InboundMmsOperationIdentity.transactionIdDigest(-1, "tx", key)
         }
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
-            InboundMmsOperationIdentity.transactionIdDigest(1, "tx\ninvalid")
+            InboundMmsOperationIdentity.transactionIdDigest(1, "tx\ninvalid", key)
         }
     }
 
