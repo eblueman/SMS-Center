@@ -318,3 +318,18 @@ AOSP Messaging مسیر عملی و محدودتری برای `contentUri` نش�
 - AOSP Messaging manifest provider declaration: https://android.googlesource.com/platform/packages/apps/Messaging/+/d755ff51da45d8458177136fdefbdb91db1c7777/AndroidManifest.xml
 - AOSP Messaging MmsSender: https://android.googlesource.com/platform/packages/apps/Messaging/+/refs/heads/main/src/com/android/messaging/sms/MmsSender.java
 - AOSP compatibility wrapper (reference only; not approved for vendor): https://android.googlesource.com/platform/packages/apps/Messaging/+/master/src/android/support/v7/mms/MmsManager.java
+
+
+## مقایسهٔ parser نسخهٔ framework با AOSP Messaging — 2026-11-29
+
+برای backport امنیتی، source parser در `frameworks/base/telephony/common/com/google/android/mms/pdu/PduParser.java` از شاخهٔ `android14-security-release` نیز بررسی شد:
+
+- نسخهٔ framework دارای guard صریح `length < 0 || length > startPos` برای CVE-2026-58814 است.
+- این نسخه recursion depth را با پارامتر `depth` و `MAX_PARSING_DEPTH` محدود می‌کند.
+- قبل از allocation، `dataLength` را با `ByteArrayInputStream.available()` مقایسه می‌کند.
+- بااین‌حال همچنان static mutable fieldهای `mTypeParam` و `mStartParam` دارد و برای تعداد partها/مجموع byteها سقف محصولی کافی ندارد؛ بنابراین این نسخه نیز بدون hardening کامل قابل vendor نیست.
+- راهبرد فعلی: PDU model و persister از AOSP Messaging به‌عنوان candidate سازگار با subId صریح بررسی شوند؛ guardهای امنیتی framework parser به‌عنوان مرجع backport به parser انتخابی اعمال شوند. سازگاری API بین دو source tree باید با compile و fixture tests اثبات شود.
+- هیچ‌یک از sourceها صرفاً به‌دلیل AOSP بودن، بدون pin، license review، حذف logها، تبدیل static state به instance state، hard limit و fuzz test پذیرفته نمی‌شوند.
+
+منبع patch‌شدهٔ framework:
+https://android.googlesource.com/platform/frameworks/base/+/android14-security-release/telephony/common/com/google/android/mms/pdu/PduParser.java
