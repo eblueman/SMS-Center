@@ -333,3 +333,24 @@ AOSP Messaging مسیر عملی و محدودتری برای `contentUri` نش�
 
 منبع patch‌شدهٔ framework:
 https://android.googlesource.com/platform/frameworks/base/+/android14-security-release/telephony/common/com/google/android/mms/pdu/PduParser.java
+
+
+## وضعیت پیاده‌سازی parser candidate — PR #49
+
+برای جلوگیری از توقف در سطح طراحی، یک module کاملاً جداگانه در PR #49 ساخته شده است:
+https://github.com/eblueman/SMS-Center/pull/49
+
+این module هنوز به app متصل نیست و فقط candidate آزمایشی parser است. محدودیت‌های فعلی:
+- حداکثر PDU: 8 MiB
+- حداکثر part: 64
+- حداکثر header هر part: 64 KiB
+- حداکثر دادهٔ هر part و مجموع دادهٔ decodeشده: 8 MiB
+- حداکثر top-level header: 128
+- حداکثر header field در هر part: 64
+- حداکثر content-type parameter: 32
+- حداکثر WAP string: 4 KiB
+- حداکثر عمق multipart تو در تو: 4
+
+state قابل‌تغییر parser از static به instance تبدیل شده، logهای parser به no-op تبدیل شده‌اند، guard منفی/بازهٔ طول و recursion از framework parser backport شده و ورودی malformed در مرز parser به نتیجهٔ null تبدیل می‌شود. آزمون‌های instrumentation برای Notification-Ind، multipart، حد part، رشتهٔ بیش‌ازحد و corpus تصادفی اضافه شده‌اند.
+
+وضعیت: In Progress. تا زمانی که CI و آزمون API 26–36، fuzzing گسترده، بررسی کامل URI/persister و تست واقعی provider تمام نشده، این parser پذیرفته‌شده یا production-ready نیست.
