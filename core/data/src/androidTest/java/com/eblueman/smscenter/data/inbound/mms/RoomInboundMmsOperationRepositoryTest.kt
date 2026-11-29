@@ -27,11 +27,12 @@ class RoomInboundMmsOperationRepositoryTest {
             context,
             SmsCenterDatabase::class.java
         ).allowMainThreadQueries().build()
+        var nextOperationId = 0
         repository = RoomInboundMmsOperationRepository(
             database = database,
             privateDownloadAuthority = "com.example.sms.private.mms",
             nowEpochMillis = { now },
-            operationIdFactory = { "operation-1" }
+            operationIdFactory = { "operation-${++nextOperationId}" }
         )
     }
 
