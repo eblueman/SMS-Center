@@ -1,0 +1,207 @@
+# ADR-0014 — معماری دریافت پایدار MMS و WAP Push
+
+- وضعیت: Proposed؛ تصمیم parser و قرارداد Content URI تا تکمیل بررسی امنیتی و آزمون دستگاه باز است.
+- تاریخ: 2026-11-29
+- مرتبط: Issue #41، Issue #38، Issue #40، PR #39 / ADR-0012
+- دامنه: دریافت MMS ورودی، دانلود از MMSC، ثبت Notification و RetrieveConf در Telephony Provider، نگهداری partها، ACK و بازیابی.
+- خارج از دامنه: ارسال MMS خروجی، RCS، تغییر رفتار ارسال SMS چندبخشی و ثبت نهایی receiver در Manifest.
+
+## 1. هدف و اصول غیرقابل مذاکره
+
+1. دریافت MMS باید از مسیر واقعی WAP Push و MMSC انجام شود؛ وجود receiver یا نمایش یک placeholder به معنی پشتیبانی MMS نیست.
+2. subscription دریافتی باید صریح باشد. در هیچ مرحله‌ای از `SmsManager.getDefault()`، default SMS subscription یا SIM پیش‌فرض به‌عنوان fallback استفاده نمی‌شود.
+3. Android `SmsManager.downloadMultimediaMessage` برای دانلود استفاده می‌شود؛ برنامه HTTP client یا APN stack اختصاصی نمی‌سازد.
+4. Telephony MMS Provider مرجع پیام و attachmentهای MMS است. Room نباید یک نسخهٔ دوم از PDU، متن یا رسانه ایجاد کند.
+5. WAP Push PDU، Content-Location، MIME type، headerها و payload همگی ورودی غیرقابل‌اعتمادند.
+6. هیچ محتوای پیام، شماره، آدرس MMSC، Content-Location، transaction ID، نام فایل یا PDU خام در log/analytics/crash metadata ثبت نمی‌شود.
+7. Receiver فقط دادهٔ Notification را اعتبارسنجی و پایدار می‌کند؛ دانلود شبکه‌ای، parsing کامل RetrieveConf و انتقال رسانه در کار پس‌زمینهٔ قابل بازیابی انجام می‌شود.
+8. هیچ‌گونه Manifest/permission/ROLE_SMS eligibility قبل از تکمیل مسیر واقعی WAP Push تا ذخیره‌سازی MMS فعال نمی‌شود.
+
+## 2. بنچمارک نسخه‌محور محصولات
+
+این بررسی، قابلیت مستندشده در صفحات رسمی/تغییرات نسخه را از فرضیهٔ معماری جدا می‌کند. بررسی برای تعیین معیار کیفیت است، نه تقلید UI یا رفتار داخلی.
+
+| محصول و نسخه مشاهده‌شده | قابلیت/شاهد مستند | نکتهٔ مهندسی قابل استفاده |
+|---|---|---|
+| Textra SMS 4.89 — changelog مورخ 2026-11-13 | پشتیبانی SMS/MMS، گروه MMS و فشرده‌سازی خودکار تصویر/ویدئو در صفحهٔ رسمی Google Play؛ راهنمای Textra به محدودیت carrier و تنظیم Carrier Send Limit اشاره می‌کند | اندازهٔ MMS وابسته به carrier است؛ مقدار 1MB را نباید به‌صورت ثابت در برنامه hardcode کرد |
+| Chomp SMS 9.31 — 2026-11-28 | changelog رسمی فقط bug fix را ثبت می‌کند؛ صفحهٔ ویژگی‌ها blacklisting، quick reply و مدیریت گروه را مستند می‌کند | کیفیت MMS باید همراه با رفتارهای پیام‌رسانی و privacy ارزیابی شود؛ changelog به‌تنهایی اثبات‌کنندهٔ جزئیات parser نیست |
+| Fossify Messages 1.10.3 — 2026-11-09 | changelog منبع‌باز، پخش‌کنندهٔ صوتی درون‌خطی برای attachmentهای MMS و اصلاح خطاهای حذف SMS/MMS را ثبت می‌کند | رسانه فقط به‌صورت فایل خام کافی نیست؛ نمایش MIME-aware و سازگاری با lifecycle پیام اهمیت دارد |
+| Pulse SMS — Help Center مورخ 2026-05-01 و FAQ جاری | نیاز به Default SMS app، استفاده از روش‌های سیستمی Android برای MMS، تنظیم APN و محدودیت اندازه؛ FAQ گزارش می‌کند که نبود acknowledgment می‌تواند به دریافت تکراری MMS منجر شود | استفاده از API سیستم به‌تنهایی کافی نیست؛ ACK پروتکل، retry و deduplication باید بخشی از طراحی و آزمون باشند |
+
+### تفکیک شواهد و فرضیه‌ها
+
+- قابلیت‌های جدول بالا از changelogها/راهنماهای عمومی محصولات استخراج شده‌اند؛ جزئیات داخلی پیاده‌سازی آن‌ها مشاهده نشده است.
+- فرضیهٔ محصول: برای کیفیت رقابتی، دریافت باید subscription-aware، مقاوم در برابر redelivery، دارای وضعیت قابل فهم برای کاربر و قادر به نمایش چندین نوع attachment باشد.
+- هیچ ادعایی دربارهٔ عملکرد یکسان این محصولات روی همهٔ اپراتورها یا OEMها مطرح نمی‌شود.
+
+## 3. قرارداد ورودی WAP Push
+
+Receiver آینده فقط پیام‌های MMS WAP Push را می‌پذیرد و ورودی را پیش از هر ذخیره‌سازی اعتبارسنجی می‌کند:
+
+- Action باید `Telephony.Sms.Intents.WAP_PUSH_DELIVER_ACTION` باشد.
+- MIME باید دقیقاً `application/vnd.wap.mms-message` باشد.
+- `data` باید آرایهٔ بایت غیرخالی و در سقف تعیین‌شده باشد.
+- `transactionId`، `pduType` و headerهای WSP باید با قرارداد broadcast و PDU سازگار باشند.
+- subscription فقط از extra مستند `subscription` و به‌صورت Long خوانده و range-check می‌شود؛ مقدار ناموجود/نامعتبر به `INVALID_SUBSCRIPTION_ID` تبدیل می‌شود و هرگز default نمی‌گیرد.
+- parser باید فقط Notification-Ind را برای مسیر دریافت جدید بپذیرد؛ delivery/read report یا message type ناشناخته نباید به‌عنوان MMS جدید وارد Inbox شود.
+- Notification-Ind باید دارای Content-Location معتبر، transaction ID معتبر، expiry قابل تفسیر و message-size غیرمنفی باشد.
+- Content-Location ورودی غیرقابل‌اعتماد است. فقط URI مطلق با schemeهای `http` یا `https`، host غیرخالی، بدون user-info و fragment، طول محدود و بدون control character پذیرفته می‌شود. URL به log یا telemetry نمی‌رود.
+- Content-Type و پارامترها باید از allowlist/قواعد parser پیروی کنند؛ هیچ MIME ناشناخته‌ای نباید به renderer یا decoder رسانه تحویل شود.
+
+سقف‌های اولیهٔ پیشنهادی برای parser (قابل تغییر فقط با آزمون fixture و threat model):
+- Notification PDU: حداکثر 64 KiB.
+- Content-Location: حداکثر 2,048 کاراکتر.
+- transaction ID: حداکثر 128 بایت.
+- RetrieveConf: حداکثر 8 MiB در کل؛ این سقف با پیاده‌سازی AOSP MmsService هم‌راستا است، اما قرارداد عمومی همهٔ OEMها نیست و باید همراه محدودیت carrier بررسی شود.
+- تعداد partها: حداکثر 64.
+- اندازهٔ هر part و مجموع attachmentها: از سقف کلی و تنظیمات carrier تجاوز نکند.
+- تعداد headerها، طول رشته‌ها، عمق/تعداد پارامترها و اندازهٔ charsetها باید bounded باشند؛ هیچ length field مستقیماً به allocation بدون range check تبدیل نمی‌شود.
+
+## 4. Parser و امنیت
+
+### گزینه‌های بررسی‌شده
+
+1. **API داخلی Android مانند `com.google.android.mms.pdu.PduParser`**: رد. این API جزو SDK عمومی نیست و اتکا به reflection یا hidden API در نسخه‌های جدید شکننده و غیرقابل‌قبول است.
+2. **کتابخانهٔ `klinker41/android-smsmms`**: برای استفادهٔ مستقیم رد. repository آرشیوشده/غیرفعال است و تاریخچهٔ issueها و وابستگی‌های آن نیازمند audit جداگانه است.
+3. **`mms-pdu-manager`**: برای dependency مستقیم رد؛ repository قدیمی و مجوز GPL-3.0 آن با نیازهای انتشار و بررسی مجوز پروژه سازگار فرض نمی‌شود.
+4. **پیاده‌سازی parser کامل از صفر**: فعلاً رد؛ دامنهٔ WSP/MMS، charset، multipart، SMIL و سازگاری carrier/OEM گسترده است و ریسک خطای پروتکلی بالایی دارد.
+5. **کد parser مستقل AOSP-derived در ماژول جداگانه**: گزینهٔ پیشنهادی برای بررسی بعدی، نه مجوز کپی فوری. منبع دقیق، commit، مجوز، فایل‌های وابسته و patchهای امنیتی باید قبل از ادغام pin و review شوند.
+
+### شرط پذیرش parser
+
+- ماژول مستقل `:core:mms-pdu`؛ بدون وابستگی به UI، شبکه، Telephony Provider یا WorkManager.
+- ورودی و خروجی immutable؛ بدون نگهداری global state و بدون cache سراسری قابل‌تغییر.
+- فقط نوع‌های موردنیاز فاز دریافت (Notification-Ind و RetrieveConf) در API دامنه‌ای expose شوند.
+- parser باید در برابر integer overflow/underflow، lengthهای منفی، allocationهای بزرگ، truncation، charset ناشناخته، multipart count جعلی، duplicate header و nested parameterهای غیرعادی مقاوم باشد.
+- تمام طول‌ها پیش از allocation اعتبارسنجی شوند؛ مجموع دادهٔ partها باید با اندازهٔ باقی‌ماندهٔ PDU و سقف کلی سازگار باشد.
+- تست fixture معتبر و malformed، property-based/fuzz، regression test برای هر CVE/bug شناخته‌شده و آزمون memory/CPU لازم است.
+- AOSP-derived بودن به‌تنهایی تضمین امنیت نیست. در سال 2026 یک integer-underflow در parser نمونهٔ MMS در AOSP ApiDemos گزارش و اصلاح شد؛ این شاهد، الزام audit و regression test را تقویت می‌کند و به‌تنهایی اثبات نمی‌کند تمام نسخه‌های parser یکسان آسیب‌پذیرند.
+- هیچ parserی تا زمانی که revision pin، license notice، dependency audit و fuzz suite آماده نشده، به production اضافه نمی‌شود.
+
+## 5. State machine و دوام
+
+هر Notification-Ind در Telephony MMS Provider یک چرخهٔ عمر مستقل دارد. وضعیت‌های دامنه‌ای پیشنهادی:
+
+- `RECEIVED`: Notification معتبر parse شده و row پایدار است.
+- `WAITING_FOR_SUBSCRIPTION`: subscription معتبر در broadcast موجود نیست؛ هیچ SIMی حدس زده نمی‌شود.
+- `DOWNLOAD_QUEUED`: کار یکتای دانلود پایدار زمان‌بندی شده است.
+- `DOWNLOADING`: درخواست به SmsManager تحویل شده و callback منتظر است.
+- `DOWNLOADED`: RetrieveConf معتبر دریافت و تمام partها ذخیره شده‌اند.
+- `RETRYABLE_FAILURE`: خطای موقت carrier/network/APN/HTTP/I/O؛ retry محدود و backoffدار.
+- `PERMANENT_FAILURE`: PDU نامعتبر، نوع پشتیبانی‌نشده، expiry گذشته، subscription نامعتبر یا خطای دائمی.
+- `EXPIRED`: مهلت Notification-Ind گذشته و دانلود دیگر انجام نمی‌شود.
+
+### ترتیب پردازش
+
+1. WAP_PUSH receiver ورودی را validate و Notification-Ind را parse می‌کند.
+2. پیام Notification در `Telephony.Mms.Inbox.CONTENT_URI` با message type و headerهای لازم، timestamp، unread/ unseen و subscription صریح درج می‌شود.
+3. duplicate reconciliation با ترکیب transaction ID، content-location، timestamp و subscription انجام می‌شود؛ query failure باید fail-closed باشد.
+4. پس از موفقیت insert، کار یکتای WorkManager بر اساس شناسهٔ row زمان‌بندی می‌شود. receiver پیش از انجام network/download، کار را به worker تحویل می‌دهد و `PendingResult.finish()` را در تمام مسیرها دقیقاً یک‌بار اجرا می‌کند.
+5. worker با SmsManager متصل به subscription صریح، `downloadMultimediaMessage` را فراخوانی می‌کند. دانلود از طریق سیستم و carrier configuration انجام می‌شود؛ هیچ HTTP/APN client اختصاصی ساخته نمی‌شود.
+6. نتیجه از PendingIntent صریح و immutable به receiver اختصاصی callback بازمی‌گردد. callback فقط شناسهٔ row و generation/token عملیات را دریافت می‌کند؛ PDU/URL در extras یا log تکرار نمی‌شوند.
+7. RetrieveConf با parser امن decode می‌شود؛ نوع PDU، transaction ID، retrieve status، تعداد partها، MIMEها و مجموع byteها اعتبارسنجی می‌شوند.
+8. metadata و partها در Telephony MMS Provider ذخیره می‌شوند. دادهٔ هر part با stream به URI همان part نوشته می‌شود؛ هیچ فایل attachment با نام/مسیر کنترل‌شده توسط فرستنده در مسیر عمومی ذخیره نمی‌شود.
+9. بعد از ذخیرهٔ موفق، پاسخ پروتکلی مناسب ارسال می‌شود و Notification row به status نهایی به‌روزرسانی می‌شود.
+10. فایل موقت PDU پس از تکمیل پایدار و موفق پاک می‌شود. در failure، retention کوتاه و پاک‌سازی قطعی اعمال می‌شود.
+
+### بازیابی process death
+
+- Telephony MMS Provider مرجع state پیام باقی می‌ماند؛ Room نسخهٔ دوم body/PDU/attachment نمی‌سازد.
+- WorkManager unique work برای هر notification row از اجرای هم‌زمان duplicate جلوگیری می‌کند.
+- هنگام startup و پس از بازیابی connectivity، rowهای Notification با statusهای pending/retryable اسکن و کارهای یتیم دوباره enqueue می‌شوند.
+- فایل موقت با شناسهٔ row نام‌گذاری می‌شود، نه نام/مسیر برگرفته از پیام؛ فایل ناقص قبل از retry حذف یا truncate می‌شود.
+- crash بعد از insert Notification و قبل از enqueue با reconciliation در startup پوشش داده می‌شود.
+- crash بعد از دانلود فایل و قبل از callback/persist باید با تلاش مجدد امن یا parse مجدد فایل موقت بازیابی شود؛ اگر نتیجه مبهم است، پیام duplicate یا attachment ناقص نباید به‌عنوان موفق نمایش داده شود.
+- retry محدود است؛ retry نامحدود، حلقهٔ download و مصرف بی‌پایان باتری/داده ممنوع است.
+
+## 6. Subscription و API رسمی
+
+- API دانلود: `SmsManager.downloadMultimediaMessage(context, locationUrl, contentUri, configOverrides, downloadedIntent)`.
+- API 31+: `context.getSystemService(SmsManager::class.java).createForSubscriptionId(subId)`.
+- API 26–30: `SmsManager.getSmsManagerForSubscriptionId(subId)`.
+- هر دو مسیر فقط با subscription معتبر و فعال که از broadcast/کاربر به‌طور صریح مشخص شده اجرا می‌شوند.
+- از `SmsManager.getDefault()` یا `SubscriptionManager.getDefaultSmsSubscriptionId()` برای fallback استفاده نمی‌شود.
+- در API 33+، قابلیت `FEATURE_TELEPHONY_MESSAGING` بررسی می‌شود؛ برای API 26–32 نباید یک feature constant جدیدتر به‌عنوان تنها gate استفاده شود. قابلیت واقعی دانلود با آزمون API/OEM و مدیریت خطای رسمی بررسی می‌شود.
+- configOverrides به‌صورت پیش‌فرض null می‌ماند تا CarrierConfig سیستم برای همان subscription اعمال شود. APN/MMSC/user-agent ثابت در برنامه hardcode نمی‌شود.
+- result codeهای SmsManager به خطاهای دامنه‌ای retryable/permanent نگاشت می‌شوند؛ متن exception، URL و دادهٔ پیام در diagnostic ذخیره نمی‌شود.
+
+## 7. ACK، redelivery و semantics اپراتور
+
+- دریافت موفق MMS فقط با دانلود فایل کامل تمام نمی‌شود؛ Notification-Ind نیازمند پاسخ پروتکلی مناسب است.
+- AOSP Messaging پس از دانلود موفق، بسته به حالت دریافت از `M-NotifyResp.ind` با status مناسب یا `M-Acknowledge.ind` استفاده می‌کند؛ در خطای auto-download نیز status deferred را بررسی می‌کند.
+- Pulse SMS در FAQ خود دریافت تکراری MMS را در بعضی carrierها به نبود acknowledgement نسبت می‌دهد. این گزارش، شاهدی از ریسک interoperability است، نه تضمین اینکه همهٔ carrierها رفتار یکسان دارند.
+- نوع پاسخ و status دقیق باید با نوع Notification، حالت auto/manual و نتیجهٔ RetrieveConf تعیین شود؛ پاسخ قبل از persist کامل و اعتبارسنجی RetrieveConf ارسال نمی‌شود.
+- شکست ACK باید به وضعیت قابل مشاهده/قابل retry تبدیل شود؛ نباید به‌عنوان موفقیت کامل ثبت شود.
+- تست carrier واقعی برای redelivery پس از نبود ACK، ACK موفق، deferred و duplicate الزامی است.
+
+## 8. ذخیره‌سازی و رسانه
+
+- Notification-Ind و RetrieveConf در Telephony MMS Provider ذخیره می‌شوند؛ partها در `Telephony.Mms.Part.CONTENT_URI` و addressها در مسیر رسمی provider قرار می‌گیرند.
+- برای هر part، Content-Type، charset، Content-ID، Content-Location و filename فقط پس از validation ثبت می‌شوند.
+- MIMEهای تصویری/صوتی/ویدئویی/متنی/SMIL از هم تفکیک می‌شوند. MIME ناشناخته به renderer خودکار یا decoder native تحویل داده نمی‌شود.
+- نام فایل sanitize و فقط به‌عنوان metadata نمایش داده می‌شود؛ path هرگز از filename ساخته نمی‌شود.
+- تصاویر/ویدئوها قبل از preview با decoder امن و محدودیت dimension/size خوانده می‌شوند؛ metadata/EXIF حساس به‌صورت پیش‌فرض نمایش یا export نمی‌شود.
+- Attachment URIها با URI permission محدود و قابل revoke ارائه می‌شوند؛ provider داخلی برنامه exported=false و grantUriPermissions محدود خواهد داشت.
+- PDU موقت و فایل‌های part ناقص در app-private no-backup storage نگهداری و با retention مشخص حذف می‌شوند.
+- هیچ attachment به public Downloads/DCIM منتقل نمی‌شود مگر با اقدام صریح کاربر.
+
+## 9. نتیجه‌های خطا و UX
+
+- خطاهای موقت: no data network، APN/MMSC unavailable، HTTP transient، I/O، carrier temporarily unavailable.
+- خطاهای دائمی: invalid subscription، unsupported PDU type، malformed PDU، invalid Content-Location، expired notification، oversize payload، unsupported MIME، carrier disabled MMS.
+- UI باید وضعیت‌هایی مانند «در انتظار دریافت»، «در حال دریافت»، «نیازمند انتخاب سیم‌کارت»، «دریافت ناموفق—تلاش دوباره» و «منقضی شده» را نمایش دهد؛ متن خطا نباید URL یا اطلاعات شبکه را افشا کند.
+- Retry دستی از UI فقط برای پیام دارای state retryable مجاز است و باید از همان subscription صریح استفاده کند.
+- notification privacy باید در lock screen قابل تنظیم باشد؛ متن/تصویر MMS به‌طور پیش‌فرض در log یا notification preview غیرمجاز ظاهر نمی‌شود.
+- نمایش موفقیت فقط پس از ثبت همهٔ metadata و partهای لازم انجام می‌شود؛ فایل ناقص یا صرفاً دانلودشده، پیام کامل محسوب نمی‌شود.
+
+## 10. معیارهای پذیرش
+
+- [ ] WAP_PUSH_DELIVER با MIME صحیح، format معتبر، extras ناقص/خراب و subscription مشخص/ناموجود آزموده شود.
+- [ ] Notification-Ind معتبر، منقضی، malformed، duplicate، دارای Content-Location نامعتبر و message-size غیرعادی آزموده شود.
+- [ ] Parser در برابر integer overflow/underflow، length منفی، truncation، allocation بزرگ، part count جعلی و charset ناشناخته fuzz شود.
+- [ ] Download با SmsManager روی API 26، 28، 29، 31، 33 و 36 و دست‌کم دو OEM آزموده شود.
+- [ ] SIM مشخص، SIM غیرفعال، subscription ناموجود، جابه‌جایی SIM و dual-SIM واقعی آزموده شوند؛ هیچ fallback خودکاری رخ ندهد.
+- [ ] APN نامعتبر، MMSC unavailable، داده خاموش، airplane mode، carrier-disabled MMS، timeout، HTTP error و redelivery آزموده شوند.
+- [ ] PendingIntent callback پس از process death، duplicate callback، callback دیررس و callback با generation قدیمی آزموده شود.
+- [ ] فایل موقت، URI permission، revocation، cleanup، backup exclusion و مسیر traversal آزموده شوند.
+- [ ] RetrieveConf تک‌part و چندpart، SMIL، متن UTF-8/charsetهای دیگر، تصویر، صوت، ویدئو و MIME ناشناخته آزموده شوند.
+- [ ] Notification row، RetrieveConf row، part row و address row در Telephony Provider با مقادیر درست و بدون duplicate بررسی شوند.
+- [ ] M-NotifyResp.ind و M-Acknowledge.ind در سناریوهای موفق/شکست/دریافت دستی/خودکار روی حداقل دو carrier واقعی آزموده شوند.
+- [ ] process death در هر مرز بین دریافت، insert، enqueue، download، callback، parse، persist و ACK آزموده شود.
+- [ ] هیچ PDU، متن، شماره، URL، APN، attachment bytes یا شناسهٔ قابل ردیابی در log/analytics/crash metadata وجود نداشته باشد.
+- [ ] آزمون Instrumentation واقعاً اجرا شود؛ skipped یا compile-only PASS نیست.
+- [ ] Manifest/permissions/ROLE_SMS فقط در PR eligibility هماهنگ و پس از PASS تمام معیارها تغییر کند.
+
+## 11. تصمیم‌های باز و گیت قبل از پیاده‌سازی
+
+1. انتخاب revision دقیق parser و ثبت license/provenance؛ audit امنیتی و backport اصلاحات لازم.
+2. اثبات دسترسی MmsService به `contentUri` خروجی در API 26–36 و OEMهای هدف، بدون provider exported یا grant گسترده.
+3. تعیین دقیق result code برای WAP_PUSH_DELIVER و semantics redelivery از AOSP source و دستگاه واقعی.
+4. تعیین اینکه Notification row چگونه به RetrieveConf row و partهای Telephony Provider متصل می‌شود و آیا provider OEMها قرارداد یکسانی دارند.
+5. اثبات اینکه `SmsManager.downloadMultimediaMessage` در نسخه‌های هدف ACK را خودکار ارسال نمی‌کند/می‌کند؛ سپس پیاده‌سازی ACK بدون ارسال تکراری.
+6. تعیین سقف carrier config و hard cap نهایی با شواهد دستگاه و محدودیت storage.
+7. تعیین سیاست auto-download در roaming، mobile data disabled، metered network و اندازهٔ بزرگ.
+
+تا بسته‌شدن این گیت‌ها، هیچ parser یا receiver اجرایی MMS وارد production branch نمی‌شود و Issue #41 در وضعیت In Progress/Blocked باقی می‌ماند.
+
+## منابع Android و AOSP
+
+- Telephony.Sms.Intents / WAP_PUSH_DELIVER: https://developer.android.com/reference/android/provider/Telephony.Sms.Intents
+- SmsManager.downloadMultimediaMessage: https://developer.android.com/reference/android/telephony/SmsManager#downloadMultimediaMessage(android.content.Context,java.lang.String,android.net.Uri,android.os.Bundle,android.app.PendingIntent)
+- SmsManager.createForSubscriptionId: https://developer.android.com/reference/android/telephony/SmsManager#createForSubscriptionId(int)
+- Telephony.Mms: https://developer.android.com/reference/android/provider/Telephony.Mms
+- Telephony.Mms.Part: https://developer.android.com/reference/android/provider/Telephony.Mms.Part
+- AOSP MmsService download flow and service-side size bound: https://android.googlesource.com/platform/packages/services/Mms/+/refs/heads/master/src/com/android/mms/service/MmsService.java
+- AOSP Messaging download, persistence and M-NotifyResp/M-Acknowledge handling: https://android.googlesource.com/platform/packages/apps/Messaging/+/refs/heads/main/src/com/android/messaging/sms/MmsUtils.java
+- AOSP Messaging PDU parser source tree: https://android.googlesource.com/platform/packages/apps/Messaging/+/refs/heads/main/src/com/android/messaging/mmslib/pdu/
+- AOSP parser integer-underflow security fix in ApiDemos sample parser (2026): https://android.googlesource.com/platform/development/+/30da2e23c0be535ebfc6c1dcd92e8acb01a7c96d/
+- Archived third-party candidate (not approved): https://github.com/klinker41/android-smsmms
+- GPL-3.0 candidate (not approved): https://github.com/yasmanillanes/mms-pdu-manager
+
+## بنچمارک نسخه‌ای
+
+- Textra 4.89 changelog: https://inapp.textra.me/changelog
+- Chomp 9.31 changelog: https://inapp.chompsms.com/changelog
+- Fossify Messages changelog: https://github.com/FossifyOrg/Messages/blob/main/CHANGELOG.md
+- Pulse SMS MMS FAQ: https://home.pulsesms.app/faq.html
+- Pulse SMS Help Center (2026-05-01): https://support.pulsesms.app/hc/en-us/articles/49854924944155-Pulse-SMS-Help-Center-Guide
