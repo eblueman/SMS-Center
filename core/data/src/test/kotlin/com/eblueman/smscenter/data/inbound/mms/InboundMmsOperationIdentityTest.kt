@@ -50,6 +50,19 @@ class InboundMmsOperationIdentityTest {
     }
 
     @Test
+    fun persistedStatusRoundTripsAndUnknownValuesAreRejected() {
+        InboundMmsOperationStatus.entries.forEach { status ->
+            assertEquals(
+                status,
+                InboundMmsOperationStatus.fromPersistedValue(status.persistedValue)
+            )
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            InboundMmsOperationStatus.fromPersistedValue("unknown")
+        }
+    }
+
+    @Test
     fun stateMachineAllowsOnlyDeclaredTransitions() {
         assertTrue(
             InboundMmsOperationStatus.RECEIVED.canTransitionTo(
