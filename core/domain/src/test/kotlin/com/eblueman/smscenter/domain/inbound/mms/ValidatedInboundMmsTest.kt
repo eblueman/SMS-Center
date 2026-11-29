@@ -134,6 +134,28 @@ class ValidatedInboundMmsTest {
     }
 
     @Test
+    fun snapshotsCallerOwnedCollections() {
+        val addresses = mutableListOf(
+            InboundMmsAddress.create("+15550000001", InboundMmsAddressType.FROM)
+        )
+        val parts = mutableListOf(part())
+        val message = ValidatedInboundMms.create(
+            subscriptionId = 3,
+            receivedAtEpochMillis = 1L,
+            contentType = "application/vnd.wap.multipart.related",
+            messageSizeBytes = 3L,
+            addresses = addresses,
+            parts = parts
+        )
+
+        addresses.clear()
+        parts.clear()
+
+        assertEquals(1, message.addresses.size)
+        assertEquals(1, message.parts.size)
+    }
+
+    @Test
     fun rejectsInvalidMimeTypeAndControlCharacters() {
         assertThrows(IllegalArgumentException::class.java) {
             InboundMmsPart.create("image/jpeg\ntext/plain", byteArrayOf(1))
