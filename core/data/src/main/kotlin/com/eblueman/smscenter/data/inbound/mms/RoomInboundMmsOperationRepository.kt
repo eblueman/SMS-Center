@@ -27,7 +27,7 @@ class RoomInboundMmsOperationRepository(
         get() = database.inboundMmsOperationDao()
 
     init {
-        require(privateDownloadAuthority.isNotBlank())
+        require(privateDownloadAuthority.matches(Regex("^[A-Za-z0-9._-]+$")))
         require(privateDownloadAuthority != MMS_PROVIDER_AUTHORITY)
     }
 
@@ -78,14 +78,18 @@ class RoomInboundMmsOperationRepository(
         val current = dao.findById(operationId) ?: return@Callable false
         if (current.status != expected.persistedValue) return@Callable false
 
-        if (next == InboundMmsOperationStatus.PERSISTING) {
+        if (next == InboundMmsOperationStatus.DOWNLOAD_READY ||
+            next == InboundMmsOperationStatus.PERSISTING
+        ) {
             check(!current.downloadContentUri.isNullOrBlank()) {
-                "A durable private download URI is required before Provider persistence."
+                "A durable private download URI is required before this state transition."
             }
         }
-        if (next == InboundMmsOperationStatus.PERSISTED) {
+        if (next == InboundMmsOperationStatus.PROVIDER_STAGED ||
+            next == InboundMmsOperationStatus.PERSISTED
+        ) {
             check(!current.providerMessageUri.isNullOrBlank()) {
-                "A Telephony Provider message URI is required before marking persisted."
+                "A Telephony Provider message URI is required before this state transition."
             }
         }
 
@@ -106,10 +110,10 @@ class RoomInboundMmsOperationRepository(
         require(
             uri.scheme == ContentResolverScheme &&
                 uri.authority == privateDownloadAuthority &&
-                uri.userInfo == null &&
                 uri.query == null &&
                 uri.fragment == null &&
-                uri.pathSegments.isNotEmpty()
+                uri.pathSegments.isNotEmpty() &&
+                uri.pathSegments.none { it.isBlank() }
         ) { "Download URI must belong to the configured app-private provider." }
 
         return database.runInTransaction(Callable {
@@ -130,11 +134,10 @@ class RoomInboundMmsOperationRepository(
         require(
             uri.scheme == ContentResolverScheme &&
                 uri.authority == MMS_PROVIDER_AUTHORITY &&
-                uri.userInfo == null &&
                 uri.query == null &&
                 uri.fragment == null &&
                 uri.pathSegments.size == 1 &&
-                uri.lastPathSegment?.all { it.isDigit() } == true
+                uri.lastPathSegment?.let { it.isNotBlank() && it.all(Char::isDigit) } == true
         ) { "Provider URI must be a numeric Telephony MMS message item URI." }
 
         return database.runInTransaction(Callable {
@@ -166,10 +169,16 @@ class RoomInboundMmsOperationRepository(
     }
 
     fun clearDownloadContentUri(operationId: String): Boolean =
-        dao.clearDownloadContentUri(
-            operationId,
-            nowEpochMillis().also { require(it >= 0L) }
-        ) == 1
+        database.runInTransaction(Callable {
+            val current = dao.findById(operationId) ?: return@Callable false
+            if (current.status != InboundMmsOperationStatus.PERSISTED.persistedValue) {
+                return@Callable false
+            }
+            dao.clearDownloadContentUri(
+                operationId,
+                nowEpochMillis().also { require(it >= current.updatedAtEpochMillis) }
+            ) == 1
+        })
 
     private companion object {
         const val ContentResolverScheme = "content"
