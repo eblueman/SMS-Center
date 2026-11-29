@@ -32,7 +32,17 @@ class RoomInboundMmsOperationRepositoryTest {
             database = database,
             privateDownloadAuthority = "com.example.sms.private.mms",
             nowEpochMillis = { now },
-            operationIdFactory = { "operation-${++nextOperationId}" }
+            operationIdFactory = { "operation-${++nextOperationId}" },
+            transactionIdHasher = InboundMmsTransactionIdHasher { subscriptionId, transactionId ->
+                InboundMmsOperationIdentity.transactionIdDigest(
+                    subscriptionId,
+                    transactionId,
+                    javax.crypto.spec.SecretKeySpec(
+                        ByteArray(32) { it.toByte() },
+                        "HmacSHA256"
+                    )
+                )
+            }
         )
     }
 
