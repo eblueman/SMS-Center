@@ -46,7 +46,7 @@ class AndroidTelephonyMmsProviderWriter(
 
         try {
             val messageId = draftUri.lastPathSegment
-                ?.takeIf { it.isNotBlank() && it.all(Char::isDigit) }
+                ?.takeIf { segment -> segment.isNotBlank() && segment.all { it.isDigit() } }
                 ?: throw IllegalStateException("Telephony Provider returned an invalid MMS row URI.")
 
             persistAddresses(messageId, message.addresses)
