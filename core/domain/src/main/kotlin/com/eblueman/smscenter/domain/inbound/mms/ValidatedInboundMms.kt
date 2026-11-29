@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.nio.charset.StandardCharsets
 import java.util.Collections
+import java.util.Locale
 
 /**
  * Immutable in-memory MMS part. The input byte array is copied at construction
@@ -40,8 +41,10 @@ class InboundMmsPart private constructor(
             contentDisposition: String? = null,
             textContent: String? = null
         ): InboundMmsPart {
-            require(isValidMimeType(contentType)) { "Part content type is invalid." }
-            val isInlineText = contentType == "text/plain" || contentType == "application/smil"
+            val normalizedContentType = contentType.lowercase(Locale.ROOT)
+            require(isValidMimeType(normalizedContentType)) { "Part content type is invalid." }
+            val isInlineText = normalizedContentType == "text/plain" ||
+                normalizedContentType == "application/smil"
             require(if (isInlineText) payload == null && textContent != null else payload != null && textContent == null) {
                 "text/plain and application/smil require inline text; other parts require binary payload."
             }
@@ -64,7 +67,7 @@ class InboundMmsPart private constructor(
             require(charset == null || charset in 0..65_535) { "Part charset is out of range." }
             validateOptionalText(contentDisposition, 128, "Content-Disposition")
             return InboundMmsPart(
-                contentType = contentType,
+                contentType = normalizedContentType,
                 contentId = contentId,
                 contentLocation = contentLocation,
                 fileName = fileName,
@@ -155,7 +158,8 @@ class ValidatedInboundMms private constructor(
             require(receivedAtEpochMillis >= 0L) {
                 "Receive timestamp must not be negative."
             }
-            require(isValidMimeType(contentType)) { "MMS content type is invalid." }
+            val normalizedContentType = contentType.lowercase(Locale.ROOT)
+            require(isValidMimeType(normalizedContentType)) { "MMS content type is invalid." }
             require(messageSizeBytes in 0L..MAX_MESSAGE_SIZE_BYTES) {
                 "MMS message size exceeds the supported limit."
             }
@@ -188,7 +192,7 @@ class ValidatedInboundMms private constructor(
                 receivedAtEpochMillis = receivedAtEpochMillis,
                 transactionId = transactionId,
                 subject = subject,
-                contentType = contentType,
+                contentType = normalizedContentType,
                 messageSizeBytes = messageSizeBytes,
                 addresses = addressSnapshot,
                 parts = partSnapshot
