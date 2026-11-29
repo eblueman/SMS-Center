@@ -27,10 +27,9 @@ class AndroidKeystoreInboundMmsTransactionIdHasher : InboundMmsTransactionIdHash
             loadOrCreateKey()
         )
 
-    @Synchronized
-    private fun loadOrCreateKey(): SecretKey {
+    private fun loadOrCreateKey(): SecretKey = synchronized(KEY_LOCK) {
         val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
-        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return@synchronized it }
 
         val generator = KeyGenerator.getInstance(
             KeyProperties.KEY_ALGORITHM_HMAC_SHA256,
@@ -42,12 +41,13 @@ class AndroidKeystoreInboundMmsTransactionIdHasher : InboundMmsTransactionIdHash
                 KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY
             ).setDigests(KeyProperties.DIGEST_SHA256).build()
         )
-        return generator.generateKey()
+        generator.generateKey()
     }
 
     private companion object {
         const val ANDROID_KEY_STORE = "AndroidKeyStore"
         const val KEY_ALIAS = "com.eblueman.smscenter.inbound_mms_transaction_hmac.v1"
+        val KEY_LOCK = Any()
     }
 }
 
