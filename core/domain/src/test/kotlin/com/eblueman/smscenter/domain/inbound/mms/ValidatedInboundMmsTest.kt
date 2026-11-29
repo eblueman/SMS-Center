@@ -59,6 +59,37 @@ class ValidatedInboundMmsTest {
     }
 
     @Test
+    fun rejectsCombinedPartPayloadAboveEightMiB() {
+        val chunk = ByteArray(4 * 1024 * 1024)
+        val parts = listOf(
+            InboundMmsPart.create("application/octet-stream", chunk),
+            InboundMmsPart.create("application/octet-stream", chunk),
+            InboundMmsPart.create("application/octet-stream", byteArrayOf(1))
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            validMessage(parts = parts)
+        }
+    }
+
+    @Test
+    fun transactionIdLimitCountsUtf8Bytes() {
+        val transactionId = "é".repeat(65)
+        assertThrows(IllegalArgumentException::class.java) {
+            ValidatedInboundMms.create(
+                subscriptionId = 3,
+                receivedAtEpochMillis = 1L,
+                contentType = "application/vnd.wap.multipart.related",
+                messageSizeBytes = 1L,
+                addresses = listOf(
+                    InboundMmsAddress.create("+15550000001", InboundMmsAddressType.FROM)
+                ),
+                parts = listOf(part()),
+                transactionId = transactionId
+            )
+        }
+    }
+
+    @Test
     fun partPayloadIsDefensivelyCopiedAndStreamCanBeReopened() {
         val source = byteArrayOf(1, 2, 3)
         val part = part(payload = source)
