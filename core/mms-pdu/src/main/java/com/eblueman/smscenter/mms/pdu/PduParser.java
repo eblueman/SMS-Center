@@ -227,19 +227,17 @@ public class PduParser {
                     return null;
                 }
                 String ctTypeStr = new String(contentType);
-                if (ctTypeStr.equals(ContentType.MMS_MULTIPART_MIXED)
-                        || ctTypeStr.equals(ContentType.MMS_MULTIPART_RELATED)
-                        || ctTypeStr.equals(ContentType.MMS_MULTIPART_ALTERNATIVE)) {
-                    // The MMS content type must be "application/vnd.wap.multipart.mixed"
-                    // or "application/vnd.wap.multipart.related"
-                    // or "application/vnd.wap.multipart.alternative"
-                    return retrieveConf;
-                } else if (ctTypeStr.equals(ContentType.MMS_MULTIPART_ALTERNATIVE)) {
-                    // "application/vnd.wap.multipart.alternative"
-                    // should take only the first part.
-                    PduPart firstPart = mBody.getPart(0);
+                if (ctTypeStr.equals(ContentType.MMS_MULTIPART_ALTERNATIVE)) {
+                    // "application/vnd.wap.multipart.alternative" should retain only the
+                    // first representation, matching the AOSP receive-path behavior.
+                    PduPart firstPart = mBody == null ? null : mBody.getPart(0);
+                    if (firstPart == null) return null;
                     mBody.removeAll();
                     mBody.addPart(0, firstPart);
+                    return retrieveConf;
+                }
+                if (ctTypeStr.equals(ContentType.MMS_MULTIPART_MIXED)
+                        || ctTypeStr.equals(ContentType.MMS_MULTIPART_RELATED)) {
                     return retrieveConf;
                 }
                 return null;
@@ -910,7 +908,7 @@ public class PduParser {
         }
 
         int count = parseUnsignedInt(pduDataStream); // get the number of parts
-        if (count < 0 || count > MAX_PART_COUNT - mPartCount) return null;
+        if (count < 1 || count > MAX_PART_COUNT - mPartCount) return null;
         mPartCount += count;
         PduBody body = new PduBody();
 
@@ -1831,7 +1829,7 @@ public class PduParser {
      * @return part position, THE_FIRST_PART when it's the
      * first one, THE_LAST_PART when it's the last one.
      */
-    private static int checkPartPosition(PduPart part) {
+    private int checkPartPosition(PduPart part) {
         if (!(null != part)) { throw new IllegalArgumentException("Malformed MMS PDU"); }
         if ((null == mTypeParam) &&
                 (null == mStartParam)) {
