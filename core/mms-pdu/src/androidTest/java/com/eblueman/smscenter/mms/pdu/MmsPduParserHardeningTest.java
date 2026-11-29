@@ -29,6 +29,8 @@ import android.content.Context;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.eblueman.smscenter.mms.ContentType;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -87,7 +89,7 @@ public class MmsPduParserHardeningTest {
             int partCount, String prefix, String contentType) throws Exception {
         SendReq request = createSendRequest(partCount, prefix);
         request.setContentType(ascii(contentType));
-        request.setMessageId(ascii(prefix + "-message-id"));
+        request.getPduHeaders().setTextString(ascii(prefix + "-message-id"), PduHeaders.MESSAGE_ID);
         request.setDate(1_700_000_000L);
         return request;
     }
