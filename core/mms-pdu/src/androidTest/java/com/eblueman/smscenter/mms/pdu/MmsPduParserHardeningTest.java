@@ -83,6 +83,15 @@ public class MmsPduParserHardeningTest {
         return request;
     }
 
+    private static SendReq createSendRequest(
+            int partCount, String prefix, String contentType) throws Exception {
+        SendReq request = createSendRequest(partCount, prefix);
+        request.setContentType(ascii(contentType));
+        request.setMessageId(ascii(prefix + "-message-id"));
+        request.setDate(1_700_000_000L);
+        return request;
+    }
+
     @Test
     public void parsesValidNotificationInd() throws Exception {
         NotificationInd input = createNotification();
@@ -107,6 +116,38 @@ public class MmsPduParserHardeningTest {
         assertTrue(parsed instanceof SendReq);
         assertNotNull(((SendReq) parsed).getBody());
         assertEquals(2, ((SendReq) parsed).getBody().getPartsNum());
+    }
+
+    @Test
+    public void parsesRetrieveConfMultipartRelatedWithAllParts() throws Exception {
+        SendReq input = createSendRequest(
+                2, "retrieve-related", ContentType.MMS_MULTIPART_RELATED);
+        byte[] encoded = new PduComposer(targetContext(), input).make();
+        assertNotNull(encoded);
+        assertEquals((byte) 0x8C, encoded[0]);
+        assertEquals((byte) PduHeaders.MESSAGE_TYPE_SEND_REQ, encoded[1]);
+        encoded[1] = (byte) PduHeaders.MESSAGE_TYPE_RETRIEVE_CONF;
+
+        RetrieveConf parsed = new MmsPduParser().parseRetrieveConf(encoded);
+        assertNotNull(parsed);
+        assertNotNull(parsed.getBody());
+        assertEquals(2, parsed.getBody().getPartsNum());
+    }
+
+    @Test
+    public void parsesRetrieveConfMultipartAlternativeKeepingFirstPart() throws Exception {
+        SendReq input = createSendRequest(
+                2, "retrieve-alternative", ContentType.MMS_MULTIPART_ALTERNATIVE);
+        byte[] encoded = new PduComposer(targetContext(), input).make();
+        assertNotNull(encoded);
+        assertEquals((byte) 0x8C, encoded[0]);
+        assertEquals((byte) PduHeaders.MESSAGE_TYPE_SEND_REQ, encoded[1]);
+        encoded[1] = (byte) PduHeaders.MESSAGE_TYPE_RETRIEVE_CONF;
+
+        RetrieveConf parsed = new MmsPduParser().parseRetrieveConf(encoded);
+        assertNotNull(parsed);
+        assertNotNull(parsed.getBody());
+        assertEquals(1, parsed.getBody().getPartsNum());
     }
 
     @Test
