@@ -90,6 +90,25 @@ class ValidatedInboundMmsTest {
     }
 
     @Test
+    fun validatesCharsetRangeAndPreservesDisposition() {
+        assertThrows(IllegalArgumentException::class.java) {
+            InboundMmsPart.create(
+                contentType = "text/plain",
+                payload = byteArrayOf(1),
+                charset = 65_536
+            )
+        }
+        val part = InboundMmsPart.create(
+            contentType = "text/plain",
+            payload = byteArrayOf(65),
+            charset = 106,
+            contentDisposition = "inline"
+        )
+        assertEquals(106, part.charset)
+        assertEquals("inline", part.contentDisposition)
+    }
+
+    @Test
     fun partPayloadIsDefensivelyCopiedAndStreamCanBeReopened() {
         val source = byteArrayOf(1, 2, 3)
         val part = part(payload = source)
