@@ -45,6 +45,9 @@ class InboundMmsPart private constructor(
             require(if (isInlineText) payload == null && textContent != null else payload != null && textContent == null) {
                 "text/plain and application/smil require inline text; other parts require binary payload."
             }
+            require(payload == null || payload.size <= ValidatedInboundMms.MAX_TOTAL_PART_BYTES) {
+                "Part payload exceeds the supported size limit."
+            }
             val safePayload = payload?.copyOf()
             val payloadSize = safePayload?.size
                 ?: textContent.orEmpty().toByteArray(StandardCharsets.UTF_8).size
