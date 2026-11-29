@@ -40,6 +40,19 @@ class AndroidInboundSmsPduDecoderTest {
     }
 
     @Test
+    fun rejectsOversizedPduBeforeCallingPlatformDecoder() {
+        val intent = smsDeliverIntent(SmsMessage.FORMAT_3GPP)
+            .putExtra(
+                "pdus",
+                arrayOf(ByteArray(MAX_INBOUND_PDU_BYTES + 1)) as java.io.Serializable
+            )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            decoder.decode(intent)
+        }
+    }
+
+    @Test
     fun rejectsUnsupportedFormat() {
         val intent = smsDeliverIntent("unknown")
             .putExtra("pdus", arrayOf(byteArrayOf(1)) as java.io.Serializable)
