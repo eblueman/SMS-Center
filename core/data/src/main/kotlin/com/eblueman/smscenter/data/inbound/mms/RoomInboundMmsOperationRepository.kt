@@ -168,18 +168,6 @@ class RoomInboundMmsOperationRepository(
         )
     }
 
-    fun clearDownloadContentUri(operationId: String): Boolean =
-        database.runInTransaction(Callable {
-            val current = dao.findById(operationId) ?: return@Callable false
-            if (current.status != InboundMmsOperationStatus.PERSISTED.persistedValue) {
-                return@Callable false
-            }
-            dao.clearDownloadContentUri(
-                operationId,
-                nowEpochMillis().also { require(it >= current.updatedAtEpochMillis) }
-            ) == 1
-        })
-
     private companion object {
         const val ContentResolverScheme = "content"
         const val MMS_PROVIDER_AUTHORITY = "mms"
