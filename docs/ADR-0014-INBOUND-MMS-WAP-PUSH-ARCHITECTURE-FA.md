@@ -373,3 +373,16 @@ state قابل‌تغییر parser از static به instance تبدیل شده،
 - [AOSP TelephonyProvider MmsProvider.java](https://android.googlesource.com/platform/packages/providers/TelephonyProvider/+/refs/heads/main/src/com/android/providers/telephony/MmsProvider.java)
 - [Android Telephony.Mms API](https://developer.android.com/reference/android/provider/Telephony.Mms)
 - [Android Telephony.Threads API](https://developer.android.com/reference/android/provider/Telephony.Threads)
+
+
+### حل موقت برای تشخیص شمارهٔ خود SIM در group MMS
+
+بررسی Android API reference نشان می‌دهد:
+- `TelephonyManager.createForSubscriptionId(subId).getLine1Number()` مسیر عمومی و subscription-scoped است و مستندات صراحتاً دسترسی Default SMS app را مجاز می‌دانند؛ مقدار ممکن است `null` باشد. این API از سطح 33 deprecated شده، اما برای سازگاری API 26–36 می‌تواند adapter موقت باشد.
+- `SubscriptionManager.getPhoneNumber(subId)` از API 33 موجود است، اما به `READ_PHONE_NUMBERS` یا carrier privilege نیاز دارد؛ صرفاً برای thread calculation این مجوز را اضافه نمی‌کنیم.
+- شماره فقط برای حذف شمارهٔ خود از مجموعهٔ اعضای thread استفاده می‌شود؛ در log، analytics یا backup قرار نمی‌گیرد.
+- اگر شماره برای subscription موجود نباشد، هیچ شماره‌ای حدس زده نمی‌شود و از default subscription استفاده نمی‌شود. group-thread resolution باید با وضعیت صریح `UNRESOLVED` یا مقدار محلی تأییدشدهٔ کاربر مدیریت شود؛ این مورد تا آزمون دستگاهی باز می‌ماند.
+
+منابع:
+- [TelephonyManager.getLine1Number](https://developer.android.com/reference/android/telephony/TelephonyManager#getLine1Number())
+- [SubscriptionManager.getPhoneNumber](https://developer.android.com/reference/android/telephony/SubscriptionManager#getPhoneNumber(int))
