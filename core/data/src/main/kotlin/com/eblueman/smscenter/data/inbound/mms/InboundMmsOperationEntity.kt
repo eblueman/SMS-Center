@@ -4,9 +4,6 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import java.nio.ByteBuffer
-import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
 
 enum class InboundMmsOperationStatus(val persistedValue: String) {
     RECEIVED("received"),
@@ -103,31 +100,3 @@ data class InboundMmsOperationEntity(
     }
 }
 
-object InboundMmsOperationIdentity {
-    /**
-     * Produces a stable per-subscription deduplication key without persisting
-     * the raw transaction ID. A missing transaction ID is not deduplicable.
-     */
-    fun transactionIdDigest(subscriptionId: Int, transactionId: String): String {
-        require(subscriptionId >= 0) { "Subscription ID must be explicit and non-negative." }
-        val transactionBytes = transactionId.toByteArray(StandardCharsets.UTF_8)
-        require(transactionBytes.isNotEmpty() && transactionBytes.size <= MAX_TRANSACTION_ID_BYTES) {
-            "Transaction ID is empty or exceeds the byte limit."
-        }
-        require(transactionId.none { it.isISOControl() }) {
-            "Transaction ID contains a control character."
-        }
-
-        val input = ByteBuffer.allocate(Int.SIZE_BYTES + transactionBytes.size)
-            .putInt(subscriptionId)
-            .put(transactionBytes)
-            .array()
-        return MessageDigest.getInstance("SHA-256")
-            .digest(input)
-            .joinToString(separator = "") { byte ->
-                (byte.toInt() and 0xff).toString(16).padStart(2, '0')
-            }
-    }
-
-    private const val MAX_TRANSACTION_ID_BYTES = 128
-}
