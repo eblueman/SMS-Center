@@ -237,7 +237,7 @@ private fun validateFileName(value: String?) {
     require(value.isNotBlank()) { "File name must not be blank when present." }
     require(value.length <= MAX_FILE_NAME_CHARS) { "File name is too long." }
     require(value.none { it.isISOControl() }) { "File name contains control characters." }
-    require('/' !in value && '\\\\' !in value) {
+    require('/' !in value && '\\' !in value) {
         "File name must be metadata only and must not contain path separators."
     }
 }
