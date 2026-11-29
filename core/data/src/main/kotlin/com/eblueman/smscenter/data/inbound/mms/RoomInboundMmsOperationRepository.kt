@@ -120,7 +120,7 @@ class RoomInboundMmsOperationRepository(
                         segment != "." &&
                         segment != ".." &&
                         '/' !in segment &&
-                        '\\\\' !in segment
+                        '92.toChar() !in segment
                 }
         ) { "Download URI must belong to the configured app-private provider." }
 
