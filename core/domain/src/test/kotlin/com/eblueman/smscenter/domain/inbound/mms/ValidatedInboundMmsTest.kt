@@ -83,10 +83,10 @@ class ValidatedInboundMmsTest {
     @Test
     fun rejectsInvalidMimeTypeAndControlCharacters() {
         assertThrows(IllegalArgumentException::class.java) {
-            InboundMmsPart.create("image/jpeg\\ntext/plain", byteArrayOf(1))
+            InboundMmsPart.create("image/jpeg\ntext/plain", byteArrayOf(1))
         }
         assertThrows(IllegalArgumentException::class.java) {
-            InboundMmsAddress.create("sender\\nBcc: attacker", InboundMmsAddressType.FROM)
+            InboundMmsAddress.create("sender\nBcc: attacker", InboundMmsAddressType.FROM)
         }
     }
 
