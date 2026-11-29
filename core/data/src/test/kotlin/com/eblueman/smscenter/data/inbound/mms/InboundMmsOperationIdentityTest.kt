@@ -14,7 +14,7 @@ class InboundMmsOperationIdentityTest {
     @Test
     fun digestIsStableAndScopedToSubscription() {
         val first = InboundMmsOperationIdentity.transactionIdDigest(3, "tx-001", key)
-        val second = InboundMmsOperationIdentity.transactionIdDigest(3, "tx-001")
+        val second = InboundMmsOperationIdentity.transactionIdDigest(3, "tx-001", key)
         val otherSubscription =
             InboundMmsOperationIdentity.transactionIdDigest(4, "tx-001", key)
         val otherKey = SecretKeySpec(ByteArray(32) { (it + 1).toByte() }, "HmacSHA256")
@@ -40,6 +40,9 @@ class InboundMmsOperationIdentityTest {
     fun rejectsMissingOrOversizedTransactionId() {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             InboundMmsOperationIdentity.transactionIdDigest(1, "", key)
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            InboundMmsOperationIdentity.transactionIdDigest(1, "   ", key)
         }
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             InboundMmsOperationIdentity.transactionIdDigest(1, "x".repeat(129), key)
