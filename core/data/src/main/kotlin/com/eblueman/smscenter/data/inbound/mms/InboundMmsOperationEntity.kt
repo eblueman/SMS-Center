@@ -94,6 +94,7 @@ data class InboundMmsOperationEntity(
         require(operationId.isNotBlank())
         require(subscriptionId >= 0)
         require(transactionIdDigest.matches(Regex("^[0-9a-f]{64}$")))
+        InboundMmsOperationStatus.fromPersistedValue(status)
         require(attemptCount >= 0)
         require(createdAtEpochMillis >= 0L)
         require(updatedAtEpochMillis >= createdAtEpochMillis)
