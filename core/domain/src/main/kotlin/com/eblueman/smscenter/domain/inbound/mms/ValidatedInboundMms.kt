@@ -19,26 +19,36 @@ class InboundMmsPart private constructor(
     val fileName: String?,
     val charset: Int?,
     val contentDisposition: String?,
-    private val payload: ByteArray
+    private val payload: ByteArray?,
+    val textContent: String?
 ) {
     val sizeBytes: Int
-        get() = payload.size
+        get() = payload?.size ?: textContent.orEmpty().toByteArray(StandardCharsets.UTF_8).size
 
-    fun openStream(): InputStream = ByteArrayInputStream(payload)
+    fun openStream(): InputStream = ByteArrayInputStream(
+        requireNotNull(payload) { "Inline text and SMIL parts are stored in the Provider TEXT column." }
+    )
 
     companion object {
         fun create(
             contentType: String,
-            payload: ByteArray,
+            payload: ByteArray? = null,
             contentId: String? = null,
             contentLocation: String? = null,
             fileName: String? = null,
             charset: Int? = null,
-            contentDisposition: String? = null
+            contentDisposition: String? = null,
+            textContent: String? = null
         ): InboundMmsPart {
             require(isValidMimeType(contentType)) { "Part content type is invalid." }
-            val safePayload = payload.copyOf()
-            require(safePayload.size <= ValidatedInboundMms.MAX_TOTAL_PART_BYTES) {
+            val isInlineText = contentType == "text/plain" || contentType == "application/smil"
+            require(if (isInlineText) payload == null && textContent != null else payload != null && textContent == null) {
+                "text/plain and application/smil require inline text; other parts require binary payload."
+            }
+            val safePayload = payload?.copyOf()
+            val payloadSize = safePayload?.size
+                ?: textContent.orEmpty().toByteArray(StandardCharsets.UTF_8).size
+            require(payloadSize <= ValidatedInboundMms.MAX_TOTAL_PART_BYTES) {
                 "Part payload exceeds the supported size limit."
             }
             validateOptionalText(contentId, MAX_CONTENT_ID_CHARS, "Content-ID")
@@ -57,7 +67,8 @@ class InboundMmsPart private constructor(
                 fileName = fileName,
                 charset = charset,
                 contentDisposition = contentDisposition,
-                payload = safePayload
+                payload = safePayload,
+                textContent = textContent
             )
         }
     }
