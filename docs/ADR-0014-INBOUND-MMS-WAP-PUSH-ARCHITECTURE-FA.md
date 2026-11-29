@@ -300,3 +300,21 @@ Receiver آینده فقط پیام‌های MMS WAP Push را می‌پذیرد
 جزئیات و معیارهای hardening در Issue #48 آمده است: https://github.com/eblueman/SMS-Center/issues/48
 
 نتیجه: AOSP Messaging همچنان بهترین candidate برای بررسی است، اما parser و persister آن **برای vendor کردن یا استفادهٔ production تأیید نشده‌اند**. Issue #48 باید قبل از شروع پیاده‌سازی کامل #41 بسته شود.
+
+
+## بررسی Content URI دانلود بر اساس AOSP Messaging — 2026-11-29
+
+AOSP Messaging مسیر عملی و محدودتری برای `contentUri` نشان می‌دهد:
+
+- `MmsFileProvider` به‌صورت app-private با `android:exported=false` و `android:grantUriPermissions=true` ثبت شده است.
+- فایل خام MMS در یک مسیر private با نام تولیدشده توسط برنامه ساخته می‌شود؛ `getFile(path)` مسیر canonical را با directory پایه مقایسه می‌کند تا path traversal ممکن نباشد.
+- `MmsSender` از `MmsFileProvider.buildRawMmsUri()` استفاده می‌کند و آن را به wrapper دانلود می‌دهد؛ این الگو نیازی به exported provider یا grant گسترده به packageهای ثابت OEM ندارد.
+- wrapper قدیمی AOSP `androidx.appcompat.mms.MmsManager` دارای `DEFAULT_SUB_ID=-1` و مسیر legacy با hidden API است؛ این wrapper به‌صورت کامل vendor نمی‌شود. برنامه مستقیماً API عمومی SmsManager را با subId صریح فراخوانی می‌کند.
+- تصمیم پیشنهادی: provider اختصاصی app-private، `exported=false`، `grantUriPermissions=true`، URI opaque، فایل در `noBackupFilesDir` و cleanup صریح. نام/مسیر از sender، filename یا content-location ساخته نمی‌شود.
+- AOSP pattern نشان می‌دهد API عمومی SmsManager با FileProvider app-private قابل استفاده است؛ بااین‌حال دسترسی نوشتن MmsService و lifecycle URI باید روی API 26–36 و OEMهای هدف instrumentation شود. تا آن زمان این تصمیم Proposed باقی می‌ماند.
+
+منابع:
+- AOSP Messaging MmsFileProvider: https://android.googlesource.com/platform/packages/apps/Messaging/+/refs/heads/main/src/com/android/messaging/datamodel/MmsFileProvider.java
+- AOSP Messaging manifest provider declaration: https://android.googlesource.com/platform/packages/apps/Messaging/+/d755ff51da45d8458177136fdefbdb91db1c7777/AndroidManifest.xml
+- AOSP Messaging MmsSender: https://android.googlesource.com/platform/packages/apps/Messaging/+/refs/heads/main/src/com/android/messaging/sms/MmsSender.java
+- AOSP compatibility wrapper (reference only; not approved for vendor): https://android.googlesource.com/platform/packages/apps/Messaging/+/master/src/android/support/v7/mms/MmsManager.java
