@@ -428,3 +428,25 @@ state قابل‌تغییر parser از static به instance تبدیل شده،
 7. پس از restart، operationهای نیمه‌تمام با query روی `MESSAGE_ID`, `TRANSACTION_ID`, `CONTENT_LOCATION` و `SUBSCRIPTION_ID` بررسی می‌شوند. هیچ تضمین exactly-once ادعا نمی‌شود.
 
 این طرح هنوز باید با نسخه‌های واقعی TelephonyProvider روی API 26–36 آزمایش شود؛ پشتیبانی update از `MESSAGE_BOX`، cascade delete و notify timing در همهٔ OEMها اثبات نشده است. اگر staging از Drafts به Inbox قابل اتکا نباشد، مسیر جایگزین باید قبل از پیاده‌سازی انتخاب شود.
+
+
+### AOSP TelephonyProvider source audit — 2026-11-29
+
+The current public API reference and AOSP TelephonyProvider source were checked to refine the candidate writer contract:
+
+- Telephony.Mms.Part.CONTENT_URI is documented from API 29; getPartUriForMessage(String) is documented from API 30. Since minSdk is 26, API 26–28 must use the documented URI pattern built from Telephony.Mms.CONTENT_URI and the message ID; API 30+ may use the public helper. API 29 may use Part.CONTENT_URI plus the part path.
+- Address insertion URI is content://mms/{messageId}/addr. AOSP MmsProvider assigns Addr.MSG_ID from the URI path; the app must not independently set a caller-controlled foreign key.
+- Part insertion URI is content://mms/{messageId}/part. AOSP assigns Part.MSG_ID from the URI path and returns the part-item URI content://mms/part/{partId}. Binary output is opened on the returned item URI, not the collection URI.
+- AOSP handles text/plain and application/smil as inline data in Telephony.Mms.Part.TEXT; those types must not use _data or openOutputStream. Other supported MIME parts are Provider-managed binary files.
+- For binary parts without _data, AOSP MmsProvider allocates the file inside its private parts directory. It derives an optional filename suffix from the basename of Content-Location. The app must never provide _data, construct a filesystem path, query _data, or perform URI-to-path conversion. Raw sender Content-Location must not be allowed to influence app-created paths; the adapter must either omit the optional column or pass only a separately validated basename if device compatibility requires it.
+- openFile is accepted for a part-item URI and AOSP checks the canonical path is under its own parts directory. The app must use ContentResolver streams and leave path creation, containment and file lifecycle to the Provider.
+- AOSP MmsProvider reads the message subscription ID from Telephony.Sms.SUBSCRIPTION_ID; when omitted, it calls SmsManager.getDefaultSmsSubscriptionId() and may insert that fallback. The message/PDU insert must always carry the explicit incoming subId. The AOSP MMS Addr/Part subscription ID fields are hidden and must not be used by this app.
+- AOSP inserts address/part rows with no Provider-level transaction spanning the PDU, addresses and parts. Staging and compensation remain required; runtime behavior must be checked across API 26–36 and OEM Provider implementations.
+
+References:
+- https://developer.android.com/reference/android/provider/Telephony.Mms
+- https://developer.android.com/reference/android/provider/Telephony.Mms.Part
+- https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/provider/Telephony.java
+- https://android.googlesource.com/platform/packages/providers/TelephonyProvider/+/master/src/com/android/providers/telephony/MmsProvider.java
+
+This is a source audit, not API 26–36 instrumentation or OEM/carrier acceptance. It does not authorize production Manifest registration or Default SMS role requests.
