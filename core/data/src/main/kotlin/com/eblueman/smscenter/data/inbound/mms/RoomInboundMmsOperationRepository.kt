@@ -36,8 +36,10 @@ class RoomInboundMmsOperationRepository(
     fun createReceived(
         subscriptionId: Int,
         transactionId: String
-    ): InboundMmsOperationCreateResult = database.runInTransaction(Callable {
+    ): InboundMmsOperationCreateResult {
+        // Keystore work is intentionally outside the SQLite transaction.
         val digest = transactionIdHasher.digest(subscriptionId, transactionId)
+        return database.runInTransaction(Callable {
         dao.findByIdempotencyKey(subscriptionId, digest)?.let {
             return@Callable InboundMmsOperationCreateResult.Duplicate(it)
         }
@@ -59,7 +61,8 @@ class RoomInboundMmsOperationRepository(
         )
         dao.insert(operation)
         InboundMmsOperationCreateResult.Created(operation)
-    })
+        })
+    }
 
     fun find(operationId: String): InboundMmsOperationEntity? =
         dao.findById(operationId)
@@ -136,7 +139,9 @@ class RoomInboundMmsOperationRepository(
                 uri.query == null &&
                 uri.fragment == null &&
                 uri.pathSegments.size == 1 &&
-                uri.lastPathSegment?.let { it.isNotBlank() && it.all { character -> character.isDigit() } } == true
+                uri.lastPathSegment?.let { segment ->
+                    segment.isNotBlank() && segment.all { it.isDigit() }
+                } == true
         ) { "Provider URI must be a numeric Telephony MMS message item URI." }
 
         return database.runInTransaction(Callable {
