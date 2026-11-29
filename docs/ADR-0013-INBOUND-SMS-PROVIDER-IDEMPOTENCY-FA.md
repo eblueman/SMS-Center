@@ -49,9 +49,17 @@ The current pipeline and writer are application-composed but the receiver is del
 Not yet implemented or accepted:
 - User-visible conversation/notification state after provider persistence.
 - Provider instrumentation with the app actually selected as Default SMS on a telephony-capable emulator/device.
-- Valid 3GPP and 3GPP2 PDU fixture coverage and end-to-end broadcast delivery.
+- A valid 3GPP2 PDU fixture and valid 3GPP/3GPP2 multipart fixture coverage.
+- End-to-end SMS_DELIVER broadcast delivery and provider persistence.
 - Physical SIM and dual-SIM validation.
 - Inbound MMS/WAP Push.
+
+## Verification evidence and gaps
+
+- PR #45 now contains a valid single-segment 3GPP SMS-DELIVER PDU instrumentation test. Its fixture is taken from Android CTS `SmsMessageTest.java` and asserts the decoded sender, body, explicit subscription ID and segment count.
+- This test is authored but has **not** executed in CI or on a device yet. A passing compile/lint job is not evidence of runtime PDU decoding.
+- Existing malformed-input tests cover missing/empty PDUs, unsupported format and malformed 3GPP/3GPP2 input. There is not yet a valid 3GPP2 PDU fixture.
+- Provider, process-death, physical-SIM and dual-SIM tests remain unexecuted.
 
 ## Acceptance tests
 
@@ -73,3 +81,4 @@ Not yet implemented or accepted:
 - SMS inbox table: https://developer.android.com/reference/android/provider/Telephony.Sms.Inbox
 - SMS message columns: https://developer.android.com/reference/android/provider/Telephony.Sms
 - PDU decoding API: https://developer.android.com/reference/android/provider/Telephony.Sms.Intents#getMessagesFromIntent(android.content.Intent)
+- Android CTS valid 3GPP PDU fixture: https://android.googlesource.com/platform/cts/+/3c3d33a/tests/tests/telephony/src/android/telephony/cts/SmsMessageTest.java
