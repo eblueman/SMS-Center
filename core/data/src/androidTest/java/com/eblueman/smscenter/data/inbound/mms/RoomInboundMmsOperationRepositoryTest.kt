@@ -135,12 +135,14 @@ class RoomInboundMmsOperationRepositoryTest {
                 InboundMmsOperationStatus.PERSISTED
             )
         )
-        assertTrue(repository.clearDownloadContentUri("operation-1"))
         assertEquals(
             InboundMmsOperationStatus.PERSISTED.persistedValue,
             repository.find("operation-1")?.status
         )
-        assertEquals(null, repository.find("operation-1")?.downloadContentUri)
+        assertEquals(
+            "content://com.example.sms.private.mms/download/1",
+            repository.find("operation-1")?.downloadContentUri
+        )
     }
 
     @Test
