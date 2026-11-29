@@ -15,12 +15,13 @@ Android permits applications to write SMS rows to the Telephony Provider only wh
 
 1. Decode the `SMS_DELIVER` Intent through the public `Telephony.Sms.Intents.getMessagesFromIntent` API and convert it to the transient `InboundSmsCommand`.
 2. Verify `PackageManager.FEATURE_TELEPHONY` and verify `Telephony.Sms.getDefaultSmsPackage(context)` equals this package before reading or writing the system inbox. The app's minSdk is 26; `FEATURE_TELEPHONY_MESSAGING` was introduced in API 33 and must not be used as the only capability gate because it would reject supported API 26–32 devices.
-3. Query `Telephony.Sms.Inbox.CONTENT_URI` for an exact match on originating address, reassembled body, receive timestamp, and subscription ID. For an unknown subscription, match only provider rows whose subscription is unknown (negative or null).
-4. If a match exists, return a duplicate outcome and do not insert a second row.
-5. Otherwise insert the message into the official inbox URI with address, body, timestamp, unread/unseen state, inbox type, and the explicit subscription ID. Persist an unknown subscription as `INVALID_SUBSCRIPTION_ID`; never infer a default.
-6. Serialize in-process ingestion through one single-thread executor backed by a SynchronousQueue (no waiting backlog). If the worker is busy, reject the new delivery immediately so its goAsync PendingResult does not sit in a queue consuming the broadcast execution budget. The active provider operation must remain short; BroadcastReceiver.goAsync still has a system execution deadline.
-7. Keep receiver work bounded and call `PendingResult.finish()` exactly once for success, duplicate, decode failure, provider failure, and executor rejection.
-8. Do not add a Room ingestion ledger in this phase. The Telephony Provider already contains the canonical message row and supports reconciliation after process death. A second local store would add another non-atomic write boundary and duplicate sensitive metadata without providing an atomic transaction.
+3. Validate the PDU array count and each entry's byte length before passing extras to the platform decoder. The current defensive per-PDU limit is 512 bytes; it is intentionally above the SMS user-data payload and normal protocol envelope overhead, while bounding malformed broadcast inputs.
+4. Query `Telephony.Sms.Inbox.CONTENT_URI` for an exact match on originating address, reassembled body, receive timestamp, and subscription ID. For an unknown subscription, match only provider rows whose subscription is unknown (negative or null).
+5. If a match exists, return a duplicate outcome and do not insert a second row.
+6. Otherwise insert the message into the official inbox URI with address, body, timestamp, unread/unseen state, inbox type, and the explicit subscription ID. Persist an unknown subscription as `INVALID_SUBSCRIPTION_ID`; never infer a default.
+7. Serialize in-process ingestion through one single-thread executor backed by a SynchronousQueue (no waiting backlog). If the worker is busy, reject the new delivery immediately so its goAsync PendingResult does not sit in a queue consuming the broadcast execution budget. The active provider operation must remain short; BroadcastReceiver.goAsync still has a system execution deadline.
+8. Keep receiver work bounded and call `PendingResult.finish()` exactly once for success, duplicate, decode failure, provider failure, and executor rejection.
+9. Do not add a Room ingestion ledger in this phase. The Telephony Provider already contains the canonical message row and supports reconciliation after process death. A second local store would add another non-atomic write boundary and duplicate sensitive metadata without providing an atomic transaction.
 
 ## Crash and duplicate semantics
 
@@ -56,8 +57,9 @@ Not yet implemented or accepted:
 
 ## Verification evidence and gaps
 
-- PR #45 now contains a valid single-segment 3GPP SMS-DELIVER PDU instrumentation test. Its fixture is taken from Android CTS `SmsMessageTest.java` and asserts the decoded sender, body, explicit subscription ID and segment count.
-- This test is authored but has **not** executed in CI or on a device yet. A passing compile/lint job is not evidence of runtime PDU decoding.
+- PR #45 contains a valid single-segment 3GPP SMS-DELIVER PDU instrumentation test based on Android CTS `SmsMessageTest.java`; it asserts decoded sender, body, explicit subscription ID and segment count.
+- A malformed oversized-PDU test verifies rejection before platform decoding. The decoder currently caps each PDU at 512 bytes and the segment array at `InboundSmsCommand.MAX_SEGMENTS`.
+- These instrumentation tests are authored but have **not** yet executed successfully in CI or on a device. A passing compile/lint job is not evidence of runtime PDU decoding.
 - Existing malformed-input tests cover missing/empty PDUs, unsupported format and malformed 3GPP/3GPP2 input. There is not yet a valid 3GPP2 PDU fixture.
 - Provider, process-death, physical-SIM and dual-SIM tests remain unexecuted.
 
