@@ -97,18 +97,37 @@ class ValidatedInboundMmsTest {
         assertThrows(IllegalArgumentException::class.java) {
             InboundMmsPart.create(
                 contentType = "text/plain",
-                payload = byteArrayOf(1),
-                charset = 65_536
+                charset = 65_536,
+                textContent = "x"
             )
         }
         val part = InboundMmsPart.create(
             contentType = "text/plain",
-            payload = byteArrayOf(65),
             charset = 106,
-            contentDisposition = "inline"
+            contentDisposition = "inline",
+            textContent = "A"
         )
         assertEquals(106, part.charset)
         assertEquals("inline", part.contentDisposition)
+    }
+
+    @Test
+    fun inlineTextAndSmilAreNotExposedAsBinaryStreams() {
+        val text = InboundMmsPart.create(
+            contentType = "text/plain",
+            textContent = "hello"
+        )
+        assertEquals(5, text.sizeBytes)
+        assertEquals("hello", text.textContent)
+        assertThrows(IllegalArgumentException::class.java) {
+            InboundMmsPart.create(
+                contentType = "application/smil",
+                payload = byteArrayOf(1)
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            text.openStream()
+        }
     }
 
     @Test
@@ -185,7 +204,7 @@ class ValidatedInboundMmsTest {
 
     private fun part(payload: ByteArray = byteArrayOf(1, 2, 3)): InboundMmsPart =
         InboundMmsPart.create(
-            contentType = "text/plain",
+            contentType = "application/octet-stream",
             payload = payload,
             contentId = "part-1",
             fileName = "message.txt"
