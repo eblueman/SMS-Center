@@ -37,7 +37,18 @@ jobs:
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Verify Gradle Wrapper JAR checksum
-        run: echo '497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7' 'gradle/wrapper/gradle-wrapper.jar' | sha256sum --check --strict
+        run: |
+          python3 - <<'PY'
+          from hashlib import sha256
+          from pathlib import Path
+          import sys
+
+          expected = "497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7"
+          actual = sha256(Path("gradle/wrapper/gradle-wrapper.jar").read_bytes()).hexdigest()
+          if actual != expected:
+              sys.exit("Gradle Wrapper JAR checksum mismatch")
+          print("Gradle Wrapper JAR checksum: OK")
+          PY
 
       - name: Verify Android project
         run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease :core:domain:test :core:data:assembleDebug :core:data:assembleDebugAndroidTest :core:data:lintDebug
@@ -79,7 +90,18 @@ jobs:
           packages: platform-tools
 
       - name: Verify Gradle Wrapper JAR checksum
-        run: echo '497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7' 'gradle/wrapper/gradle-wrapper.jar' | sha256sum --check --strict
+        run: |
+          python3 - <<'PY'
+          from hashlib import sha256
+          from pathlib import Path
+          import sys
+
+          expected = "497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7"
+          actual = sha256(Path("gradle/wrapper/gradle-wrapper.jar").read_bytes()).hexdigest()
+          if actual != expected:
+              sys.exit("Gradle Wrapper JAR checksum mismatch")
+          print("Gradle Wrapper JAR checksum: OK")
+          PY
 
       - name: Run inbound PDU decoder tests on API 36 emulator
         uses: ReactiveCircus/android-emulator-runner@e89f39f1abbbd05b1113a29cf4db69e7540cae5a
@@ -125,7 +147,18 @@ jobs:
           packages: platform-tools
 
       - name: Verify Gradle Wrapper JAR checksum
-        run: echo '497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7' 'gradle/wrapper/gradle-wrapper.jar' | sha256sum --check --strict
+        run: |
+          python3 - <<'PY'
+          from hashlib import sha256
+          from pathlib import Path
+          import sys
+
+          expected = "497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7"
+          actual = sha256(Path("gradle/wrapper/gradle-wrapper.jar").read_bytes()).hexdigest()
+          if actual != expected:
+              sys.exit("Gradle Wrapper JAR checksum mismatch")
+          print("Gradle Wrapper JAR checksum: OK")
+          PY
 
       - name: Run instrumentation tests on API 36 emulator
         uses: ReactiveCircus/android-emulator-runner@e89f39f1abbbd05b1113a29cf4db69e7540cae5a
