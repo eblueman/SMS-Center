@@ -7,7 +7,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.eblueman.smscenter.data.send.SmsCenterDatabase
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -116,16 +115,38 @@ class InboundMmsOperationDaoTest {
     }
 
     @Test
-    fun recordsAndClearsPrivateDownloadUriAndProviderMessageUri() {
-        dao.insert(operation())
+    fun recordsDownloadAndProviderMessageUrisWithoutDroppingCleanupReference() {
+        dao.insert(operation(status = InboundMmsOperationStatus.DOWNLOADING))
 
         assertEquals(
             1,
             dao.recordDownloadContentUri(
                 operationId = "op-1",
-                expectedStatus = InboundMmsOperationStatus.RECEIVED.persistedValue,
+                expectedStatus = InboundMmsOperationStatus.DOWNLOADING.persistedValue,
                 contentUri = "content://com.example.private.mms/download/1",
                 updatedAtEpochMillis = 2_000L
+            )
+        )
+        assertEquals(
+            1,
+            dao.transition(
+                operationId = "op-1",
+                expectedStatus = InboundMmsOperationStatus.DOWNLOADING.persistedValue,
+                nextStatus = InboundMmsOperationStatus.DOWNLOAD_READY.persistedValue,
+                updatedAtEpochMillis = 2_500L,
+                failureCode = null,
+                attemptIncrement = 0
+            )
+        )
+        assertEquals(
+            1,
+            dao.transition(
+                operationId = "op-1",
+                expectedStatus = InboundMmsOperationStatus.DOWNLOAD_READY.persistedValue,
+                nextStatus = InboundMmsOperationStatus.PERSISTING.persistedValue,
+                updatedAtEpochMillis = 2_750L,
+                failureCode = null,
+                attemptIncrement = 0
             )
         )
         assertEquals(
@@ -137,13 +158,12 @@ class InboundMmsOperationDaoTest {
                 updatedAtEpochMillis = 3_000L
             )
         )
+        val persisted = dao.findById("op-1")
+        assertEquals("content://mms/123", persisted?.providerMessageUri)
         assertEquals(
-            "content://mms/123",
-            dao.findById("op-1")?.providerMessageUri
+            "content://com.example.private.mms/download/1",
+            persisted?.downloadContentUri
         )
-        assertEquals(1, dao.clearDownloadContentUri("op-1", 4_000L))
-        assertNull(dao.findById("op-1")?.downloadContentUri)
-        assertNotNull(dao.findById("op-1"))
     }
 
     private fun operation(
