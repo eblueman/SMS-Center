@@ -91,7 +91,7 @@ class InboundMmsAddress private constructor(
         fun create(address: String, type: InboundMmsAddressType): InboundMmsAddress {
             require(address.isNotBlank()) { "MMS address must not be blank." }
             require(address.length <= MAX_ADDRESS_CHARS) { "MMS address is too long." }
-            require(address.none(Char::isISOControl)) {
+            require(address.none { it.isISOControl() }) {
                 "MMS address contains control characters."
             }
             return InboundMmsAddress(address, type)
@@ -205,7 +205,8 @@ private fun isValidMimeType(value: String): Boolean {
     if (slash <= 0 || slash != value.lastIndexOf('/') || slash == value.lastIndex) {
         return false
     }
-    return value.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "!#return value.all { it.isLetterOrDigit() || it in "!#$&^_.+-/" }^_.+-/" }
+    return value.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "!#\\    return value.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "!#return value.all { it.isLetterOrDigit() || it in "!#$&^_.+-/" }^_.+-/" }
+^_.+-/" }
 }
 
 private fun validateOptionalText(
