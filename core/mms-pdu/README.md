@@ -14,7 +14,8 @@ The imported low-level PDU model classes remain package-scoped to this module. N
 
 | Input/resource | Limit |
 |---|---:|
-| Raw PDU | 8 MiB |
+| Notification-Ind PDU | 64 KiB |
+| Retrieve-Conf / general PDU | 8 MiB |
 | Total parts, including nested multipart parts | 64 |
 | Individual part | 8 MiB |
 | Aggregate decoded part data | 8 MiB |
@@ -31,6 +32,7 @@ These are product safety limits, not MMS protocol maxima. Messages exceeding a l
 
 - Parser mutable `type` and `start` parameters are instance-local.
 - Parser entry resets state for each PDU.
+- Notification-Ind and Retrieve-Conf have separate entry-point byte limits (64 KiB and 8 MiB respectively).
 - PDU-controlled counts and lengths are checked before allocation or iteration.
 - Integer and long-integer encodings are range-checked.
 - Malformed input exceptions are contained at the parser boundary.
