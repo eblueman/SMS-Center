@@ -212,3 +212,18 @@ Receiver آینده فقط پیام‌های MMS WAP Push را می‌پذیرد
 - Fossify Messages changelog: https://github.com/FossifyOrg/Messages/blob/main/CHANGELOG.md
 - Pulse SMS MMS FAQ: https://home.pulsesms.app/faq.html
 - Pulse SMS Help Center (2026-05-01): https://support.pulsesms.app/hc/en-us/articles/49854924944155-Pulse-SMS-Help-Center-Guide
+
+
+## اصلاحیهٔ API رسمی دانلود MMS — 2026-11-29
+
+بازبینی مجدد API reference رسمی `SmsManager` موارد زیر را تثبیت کرد:
+
+- `downloadMultimediaMessage` از API 21 در دسترس است و `contentUri` مقصد نوشتن PDU دانلودشده است.
+- مستندات فعلی این API نیاز به `PackageManager.FEATURE_TELEPHONY_MESSAGING` را اعلام می‌کنند و در نبود قابلیت، `UnsupportedOperationException` را مستند کرده‌اند.
+- ثابت `FEATURE_TELEPHONY_MESSAGING` از API 33 در SDK قابل ارجاع است. برای minSdk 26 تا API 32، فقط `FEATURE_TELEPHONY` می‌تواند gate اولیه باشد؛ قابلیت واقعی باید با اجرای API و گرفتن `UnsupportedOperationException` به‌صورت fail-closed تشخیص داده شود. وجود `FEATURE_TELEPHONY` به‌تنهایی تضمین MMS نیست.
+- overload دارای `messageId` از API 31 در دسترس است؛ در صورت استفاده فقط شناسهٔ row محلی و غیرحساس ارسال شود، نه URL یا دادهٔ پیام.
+- مستندات رسمی صراحتاً هشدار می‌دهند که `SmsManager.getDefault()` روی multi-SIM ممکن است subscription مناسبی پیدا نکند؛ این پروژه فقط manager متصل به subscription صریح را مجاز می‌داند.
+- خطاهای `MMS_ERROR_INVALID_SUBSCRIPTION_ID`، `MMS_ERROR_INACTIVE_SUBSCRIPTION` و `MMS_ERROR_DATA_DISABLED` از API 33 و `MMS_ERROR_MMS_DISABLED_BY_CARRIER` از API 35 مستند شده‌اند؛ mapping باید بر اساس SDK level انجام شود و هیچ ثابت جدیدتر بدون guard به APIهای قدیمی ارجاع داده نشود.
+- `SmsManager.getCarrierConfigValues()` طبق API reference برای استفادهٔ داخلی carrier apps و Telephony framework در نظر گرفته شده است؛ برنامه از آن برای خواندن تنظیمات carrier استفاده نمی‌کند و `configOverrides=null` را به system service می‌سپارد.
+
+منبع: https://developer.android.com/reference/android/telephony/SmsManager
