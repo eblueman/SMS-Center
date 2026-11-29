@@ -79,11 +79,4 @@ interface InboundMmsOperationDao {
         messageUri: String,
         updatedAtEpochMillis: Long
     ): Int
-
-    @Query(
-        "UPDATE inbound_mms_operations " +
-            "SET download_content_uri = NULL, updated_at_epoch_millis = :updatedAtEpochMillis " +
-            "WHERE operation_id = :operationId"
-    )
-    fun clearDownloadContentUri(operationId: String, updatedAtEpochMillis: Long): Int
 }
