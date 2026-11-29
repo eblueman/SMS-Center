@@ -414,3 +414,17 @@ state قابل‌تغییر parser از static به instance تبدیل شده،
 - [SmsManager.downloadMultimediaMessage](https://developer.android.com/reference/android/telephony/SmsManager#downloadMultimediaMessage(android.content.Context,java.lang.String,android.net.Uri,android.os.Bundle,android.app.PendingIntent))
 - [Android Compatibility Definition — telephony messaging](https://source.android.com/docs/compatibility/17/android-17-cdd#7_4_1_telephony)
 - [AOSP API demo MmsFileProvider pattern](https://github.com/THEONE10211024/ApiDemos/blob/master/app/src/main/java/com/example/android/apis/os/MmsFileProvider.java)
+
+
+### Provider writer transaction strategy (candidate)
+
+برای کاهش نمایش پیام ناقص، writer پیشنهادی:
+1. پیش از دانلود، `MmsDownloadOperation` را با شناسهٔ opaque و subscription صریح ثبت می‌کند.
+2. پس از دانلود موفق، PDU را parse و همهٔ metadata/partها را validate می‌کند.
+3. یک ردیف staging در `Mms.Drafts.CONTENT_URI` ایجاد می‌کند؛ `READ/SEEN` تا پایان persistence در حالت staging می‌مانند.
+4. part و address rowها را با URIهای child مربوط به همان message ID درج می‌کند؛ دادهٔ binary فقط از stream مربوط به part URI نوشته می‌شود.
+5. پس از موفقیت همهٔ part/addressها، ردیف message به Inbox منتقل و `READ=0, SEEN=0` می‌شود؛ سپس UI notification منتشر می‌شود.
+6. اگر هر مرحله شکست بخورد، cleanup جبرانی برای part/address/message انجام می‌شود. اگر cleanup هم شکست بخورد، operation در وضعیت قابل reconciliation باقی می‌ماند.
+7. پس از restart، operationهای نیمه‌تمام با query روی `MESSAGE_ID`, `TRANSACTION_ID`, `CONTENT_LOCATION` و `SUBSCRIPTION_ID` بررسی می‌شوند. هیچ تضمین exactly-once ادعا نمی‌شود.
+
+این طرح هنوز باید با نسخه‌های واقعی TelephonyProvider روی API 26–36 آزمایش شود؛ پشتیبانی update از `MESSAGE_BOX`، cascade delete و notify timing در همهٔ OEMها اثبات نشده است. اگر staging از Drafts به Inbox قابل اتکا نباشد، مسیر جایگزین باید قبل از پیاده‌سازی انتخاب شود.
