@@ -67,7 +67,10 @@ class ValidatedInboundMmsTest {
             InboundMmsPart.create("application/octet-stream", byteArrayOf(1))
         )
         assertThrows(IllegalArgumentException::class.java) {
-            validMessage(parts = parts)
+            validMessage(
+                parts = parts,
+                messageSizeBytes = ValidatedInboundMms.MAX_MESSAGE_SIZE_BYTES
+            )
         }
     }
 
@@ -142,12 +145,13 @@ class ValidatedInboundMmsTest {
 
     private fun validMessage(
         subscriptionId: Int = 3,
-        parts: List<InboundMmsPart> = listOf(part())
+        parts: List<InboundMmsPart> = listOf(part()),
+        messageSizeBytes: Long = parts.sumOf { it.sizeBytes.toLong() }
     ): ValidatedInboundMms = ValidatedInboundMms.create(
         subscriptionId = subscriptionId,
         receivedAtEpochMillis = 1_700_000_000_000L,
         contentType = "application/vnd.wap.multipart.related",
-        messageSizeBytes = parts.sumOf { it.sizeBytes.toLong() },
+        messageSizeBytes = messageSizeBytes,
         addresses = listOf(
             InboundMmsAddress.create("+15550000001", InboundMmsAddressType.FROM),
             InboundMmsAddress.create("+15550000002", InboundMmsAddressType.TO)
