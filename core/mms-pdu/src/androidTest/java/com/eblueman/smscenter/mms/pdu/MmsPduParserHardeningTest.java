@@ -161,9 +161,20 @@ public class MmsPduParserHardeningTest {
     }
 
     @Test
-    public void rejectsInputAboveHardByteLimit() {
-        byte[] oversized = new byte[MmsPduParser.MAX_PDU_BYTES + 1];
+    public void rejectsNotificationIndAboveDedicatedLimit() throws Exception {
+        byte[] valid = new PduComposer(targetContext(), createNotification()).make();
+        assertNotNull(valid);
+        assertTrue(valid.length <= MmsPduParser.MAX_NOTIFICATION_PDU_BYTES);
+
+        byte[] oversized = Arrays.copyOf(
+                valid, MmsPduParser.MAX_NOTIFICATION_PDU_BYTES + 1);
         assertNull(new MmsPduParser().parseNotificationInd(oversized));
+    }
+
+    @Test
+    public void rejectsRetrieveConfAboveHardByteLimit() {
+        byte[] oversized = new byte[MmsPduParser.MAX_PDU_BYTES + 1];
+        assertNull(new MmsPduParser().parseRetrieveConf(oversized));
     }
 
     @Test
