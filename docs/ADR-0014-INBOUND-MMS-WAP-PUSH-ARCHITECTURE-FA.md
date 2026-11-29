@@ -386,3 +386,31 @@ state قابل‌تغییر parser از static به instance تبدیل شده،
 منابع:
 - [TelephonyManager.getLine1Number](https://developer.android.com/reference/android/telephony/TelephonyManager#getLine1Number())
 - [SubscriptionManager.getPhoneNumber](https://developer.android.com/reference/android/telephony/SubscriptionManager#getPhoneNumber(int))
+
+
+## MMS download execution and recovery
+
+طبق Android API و CDD، دانلود MMS باید از مسیر عمومی `SmsManager.downloadMultimediaMessage()` انجام شود؛ استفاده از HTTP client مستقل یا API مخفی مجاز نیست. API رسمی:
+- API 26–30: `SmsManager.getSmsManagerForSubscriptionId(subId)`
+- API 31–36: `context.getSystemService(SmsManager.class).createForSubscriptionId(subId)`
+- هر دو مسیر فقط با subscription معتبر استخراج‌شده از WAP Push اجرا می‌شوند. `SmsManager.getDefault()` و fallback به default subscription ممنوع است.
+- overload دارای `messageId` از API 31 قابل استفاده است؛ شناسه باید opaque و غیرحساس باشد.
+- callback result code به `Activity.RESULT_OK` و خطاهای `MMS_ERROR_*` نگاشت می‌شود. `MMS_ERROR_RETRY` به‌معنای امکان retry است، نه مجوز retry خودکار؛ retry شبکه فقط با اقدام کاربر انجام می‌شود.
+
+### خروجی دانلود و URI provider
+- خروجی PDU در فایل app-private زیر `filesDir/mms-downloads/{random-id}.pdu` نگهداری می‌شود؛ نه در external storage و نه در Telephony Provider به‌عنوان raw PDU.
+- یک `MmsDownloadProvider` محدود با `exported=false` و `grantUriPermissions=true` فقط یک path segment با شناسهٔ تصادفی را می‌پذیرد. `openFile` فقط modeهای موردنیاز را مجاز می‌کند و canonical-path containment را بررسی می‌کند؛ query/insert/update/delete پشتیبانی نمی‌شوند.
+- الگوی provider از نمونهٔ AOSP `MmsFileProvider` الهام می‌گیرد، اما path traversal و پذیرش path دلخواه آن نمونه را ندارد.
+- `PendingIntent` به receiver صریح و operation ID یکتا متصل می‌شود؛ URL یا محتوای پیام در intent قرار نمی‌گیرد. Immutable بودن آن ترجیح دارد و نتیجه از result code خوانده می‌شود؛ نیاز به mutable extras فقط در صورت اثبات در آزمون دستگاهی پذیرفته می‌شود.
+
+### دوام و process death
+- پیش از فراخوانی SmsManager، رکورد durable `MmsDownloadOperation` با subId، operation ID، content-location و فایل خروجی ثبت می‌شود.
+- callback receiver فقط نتیجه را ثبت و کار پردازش را به unique durable work واگذار می‌کند؛ parsing و Telephony Provider write در worker انجام می‌شود.
+- در startup، operationهای نیمه‌تمام و فایل‌های خروجی موجود reconcile می‌شوند تا مرگ فرایند بین callback و enqueue باعث از دست رفتن دائمی دانلود نشود.
+- Worker فقط فایل دانلودشده را parse/persist می‌کند؛ شبکه را دوباره فراخوانی نمی‌کند. شکست مبهم به وضعیت قابل reconciliation می‌رود، نه retry خودکار.
+- فایل خام پس از persistence موفق یا انقضای سیاست نگهداری پاک می‌شود؛ فایل و URL در log یا crash metadata ظاهر نمی‌شوند.
+
+### مراجع
+- [SmsManager.downloadMultimediaMessage](https://developer.android.com/reference/android/telephony/SmsManager#downloadMultimediaMessage(android.content.Context,java.lang.String,android.net.Uri,android.os.Bundle,android.app.PendingIntent))
+- [Android Compatibility Definition — telephony messaging](https://source.android.com/docs/compatibility/17/android-17-cdd#7_4_1_telephony)
+- [AOSP API demo MmsFileProvider pattern](https://github.com/THEONE10211024/ApiDemos/blob/master/app/src/main/java/com/example/android/apis/os/MmsFileProvider.java)
