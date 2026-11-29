@@ -55,8 +55,8 @@ enum class InboundMmsOperationStatus(val persistedValue: String) {
  * Durable progress record only. Never store raw PDU bytes, phone numbers,
  * subject text, or sender-controlled Content-Location in this table.
  *
- * transactionIdDigest is SHA-256 over the subscription ID and bounded
- * transaction ID; the raw transaction ID is not persisted.
+ * transactionIdDigest is a subscription-scoped HMAC-SHA256 token keyed by a
+ * non-exportable Android Keystore key; the raw transaction ID is not persisted.
  */
 @Entity(
     tableName = "inbound_mms_operations",
