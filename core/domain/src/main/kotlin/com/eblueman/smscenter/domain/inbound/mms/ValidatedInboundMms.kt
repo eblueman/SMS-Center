@@ -197,14 +197,14 @@ private fun validateOptionalText(
         value.length
     }
     require(length <= maxLength) { "$label is too long." }
-    require(value.none(Char::isISOControl)) { "$label contains control characters." }
+    require(value.none { it.isISOControl() }) { "$label contains control characters." }
 }
 
 private fun validateFileName(value: String?) {
     if (value == null) return
     require(value.isNotBlank()) { "File name must not be blank when present." }
     require(value.length <= MAX_FILE_NAME_CHARS) { "File name is too long." }
-    require(value.none(Char::isISOControl)) { "File name contains control characters." }
+    require(value.none { it.isISOControl() }) { "File name contains control characters." }
     require('/' !in value && '\\\\' !in value) {
         "File name must be metadata only and must not contain path separators."
     }
