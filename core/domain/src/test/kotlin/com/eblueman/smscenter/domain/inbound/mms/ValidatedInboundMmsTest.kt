@@ -112,6 +112,27 @@ class ValidatedInboundMmsTest {
     }
 
     @Test
+    fun normalizesMimeTypesBeforeApplyingStorageRules() {
+        val part = InboundMmsPart.create(
+            contentType = "TEXT/PLAIN",
+            textContent = "hello"
+        )
+        assertEquals("text/plain", part.contentType)
+
+        val message = ValidatedInboundMms.create(
+            subscriptionId = 3,
+            receivedAtEpochMillis = 1L,
+            contentType = "APPLICATION/VND.WAP.MULTIPART.RELATED",
+            messageSizeBytes = part.sizeBytes.toLong(),
+            addresses = listOf(
+                InboundMmsAddress.create("+15550000001", InboundMmsAddressType.FROM)
+            ),
+            parts = listOf(part)
+        )
+        assertEquals("application/vnd.wap.multipart.related", message.contentType)
+    }
+
+    @Test
     fun inlineTextAndSmilAreNotExposedAsBinaryStreams() {
         val text = InboundMmsPart.create(
             contentType = "text/plain",
