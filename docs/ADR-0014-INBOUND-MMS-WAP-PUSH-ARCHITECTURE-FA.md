@@ -75,7 +75,7 @@ Receiver آینده فقط پیام‌های MMS WAP Push را می‌پذیرد
 - parser باید در برابر integer overflow/underflow، lengthهای منفی، allocationهای بزرگ، truncation، charset ناشناخته، multipart count جعلی، duplicate header و nested parameterهای غیرعادی مقاوم باشد.
 - تمام طول‌ها پیش از allocation اعتبارسنجی شوند؛ مجموع دادهٔ partها باید با اندازهٔ باقی‌ماندهٔ PDU و سقف کلی سازگار باشد.
 - تست fixture معتبر و malformed، property-based/fuzz، regression test برای هر CVE/bug شناخته‌شده و آزمون memory/CPU لازم است.
-- AOSP-derived بودن به‌تنهایی تضمین امنیت نیست. Android Security Bulletin نوامبر 2026 دو آسیب‌پذیری Critical از نوع DoS را ثبت کرده است: CVE-2026-58814 در `PduParser.parseContentType` به‌علت integer overflow و CVE-2026-58882 در `WapPushOverSms.decodeWapPdu` به‌علت integer overflow و out-of-bounds read؛ هر دو برای Android 14 تا 17 فهرست شده‌اند. patch level برابر 2026-11-05 یا بالاتر همهٔ موارد این bulletin را پوشش می‌دهد.
+- AOSP-derived بودن به‌تنهایی تضمین امنیت نیست. Android Security Bulletin نوامبر 2026 دو آسیب‌پذیری Critical از نوع DoS را ثبت کرده است: CVE-2026-58814 در `PduParser.parseContentType` به‌علت integer overflow و CVE-2026-58882 در `WapPushOverSms.decodeWapPdu` به‌علت integer overflow و out-of-bounds read؛ هر دو برای Android 14 تا 17 فهرست شده‌اند. patch level برابر 2026-11-01 یا بالاتر همهٔ موارد این bulletin را پوشش می‌دهد.
 - CVE-2026-58882 در decoder سیستمی WAP Push، پیش از تحویل Intent به برنامه رخ می‌دهد و برنامه قادر به patch کردن آن نیست. از APIهای hidden یا کپی `WapPushOverSms` استفاده نمی‌شود؛ آزمون روی دستگاه‌های patch‌شده و ثبت محدودیت سیستم‌عامل الزامی است.
 - CVE-2026-58814 نیز در parser سیستمی Android است؛ اگر parser مستقل vendored شود، باید اصلاحات متناظر و regression fixtureها را داشته باشد.
 - این CVEها به معنی آسیب‌پذیری تمام نسخه‌های parser یا همهٔ دستگاه‌ها نیستند؛ دامنهٔ نسخه و patch level باید از bulletin و OEM firmware بررسی شود.
@@ -184,15 +184,15 @@ Receiver آینده فقط پیام‌های MMS WAP Push را می‌پذیرد
 5. اثبات اینکه `SmsManager.downloadMultimediaMessage` در نسخه‌های هدف ACK را خودکار ارسال نمی‌کند/می‌کند؛ سپس پیاده‌سازی ACK بدون ارسال تکراری.
 6. تعیین سقف carrier config و hard cap نهایی با شواهد دستگاه و محدودیت storage.
 7. تعیین سیاست auto-download در roaming، mobile data disabled، metered network و اندازهٔ بزرگ.
-8. تعیین سیاست سازگاری/هشدار برای دستگاه‌های Android 14–17 با security patch level پایین‌تر از 2026-11-05؛ این آسیب‌پذیری‌های سیستمی در اختیار برنامه نیستند.
+8. تعیین سیاست سازگاری/هشدار برای دستگاه‌های Android 14–17 با security patch level پایین‌تر از 2026-11-01؛ این آسیب‌پذیری‌های سیستمی در اختیار برنامه نیستند.
 
 تا بسته‌شدن این گیت‌ها، هیچ parser یا receiver اجرایی MMS وارد production branch نمی‌شود و Issue #41 در وضعیت In Progress/Blocked باقی می‌ماند.
 
 ## منابع Android و AOSP
 
 - Android Security Bulletin — November 2026: https://source.android.com/docs/security/bulletin/2026/2026-11-01/
-- CVE-2026-58814 / PduParser integer overflow fix: https://android.googlesource.com/platform/development/+/30da2e23c0be535ebfc6c1dcd92e8acb01a7c96d/
-- CVE-2026-58882 / WapPushOverSms decodeWapPdu fix: https://android.googlesource.com/platform/frameworks/opt/telephony/+/71a0600c82464a945bd2ae8239c1c01ae18baf1b
+- CVE-2026-58814 / PduParser integer overflow fix: https://android.googlesource.com/platform/frameworks/base/+/android14-security-release/telephony/common/com/google/android/mms/pdu/PduParser.java
+- CVE-2026-58882 / WapPushOverSms decodeWapPdu fix: https://android.googlesource.com/platform/frameworks/opt/telephony/+/735d9672603fa206c4b43cb668c1aa273db70b97
 - Additional WAP Push DoS fix/tests: https://android.googlesource.com/platform/frameworks/opt/telephony/+/735d9672603fa206c4b43cb668c1aa273db70b97
 - Telephony.Sms.Intents / WAP_PUSH_DELIVER: https://developer.android.com/reference/android/provider/Telephony.Sms.Intents
 - SmsManager.downloadMultimediaMessage: https://developer.android.com/reference/android/telephony/SmsManager#downloadMultimediaMessage(android.content.Context,java.lang.String,android.net.Uri,android.os.Bundle,android.app.PendingIntent)
@@ -227,3 +227,19 @@ Receiver آینده فقط پیام‌های MMS WAP Push را می‌پذیرد
 - `SmsManager.getCarrierConfigValues()` طبق API reference برای استفادهٔ داخلی carrier apps و Telephony framework در نظر گرفته شده است؛ برنامه از آن برای خواندن تنظیمات carrier استفاده نمی‌کند و `configOverrides=null` را به system service می‌سپارد.
 
 منبع: https://developer.android.com/reference/android/telephony/SmsManager
+
+
+### اصلاحیهٔ منبع و شدت CVEها — 2026-11-29
+
+بررسی مستقیم Android Security Bulletin نوامبر 2026 و patchهای AOSP، موارد زیر را دقیق‌تر می‌کند:
+
+- هر دو CVE-2026-58814 و CVE-2026-58882 در جدول System بولتن رسمی با Severity برابر Critical و نسخه‌های Android 14، 15، 16، 16-qpr2 و 17 فهرست شده‌اند. patch level رسمی این bulletin برابر 2026-11-01 است؛ اشارهٔ قبلی به 2026-11-05 اصلاح شد.
+- برای CVE-2026-58814، patch در شاخهٔ `android14-security-release` شرط `length < 0 || length > startPos` را در `PduParser.parseContentType` اضافه می‌کند و تست‌های TelephonyCommonTests را به‌روزرسانی می‌کند.
+- برای CVE-2026-58882، commit `735d9672603fa206c4b43cb668c1aa273db70b97` در `WapPushOverSms` دامنهٔ catch را به RuntimeException گسترش می‌دهد تا decode failure باعث crash سرویس تلفنی و باقی‌ماندن poison message در صف نشود. این patch mitigation سیستمی است؛ برنامه نمی‌تواند آن را جایگزین یا backport کند.
+- لینک قبلی به ApiDemos نمونهٔ parser بود و منبع canonical patch سیستمی محسوب نمی‌شود؛ لینک آن با فایل واقعی framework parser در شاخهٔ امنیتی جایگزین شد.
+
+منابع دقیق:
+- Android Security Bulletin November 2026: https://source.android.com/docs/security/bulletin/2026/2026-11-01/
+- Framework PduParser patched source: https://android.googlesource.com/platform/frameworks/base/+/android14-security-release/telephony/common/com/google/android/mms/pdu/PduParser.java
+- Framework PduParser regression tests: https://android.googlesource.com/platform/frameworks/base/+/android14-security-release/tests/TelephonyCommonTests/src/com/google/android/mms/pdu/PduParserTest.java
+- WapPushOverSms system mitigation commit: https://android.googlesource.com/platform/frameworks/opt/telephony/+/735d9672603fa206c4b43cb668c1aa273db70b97
