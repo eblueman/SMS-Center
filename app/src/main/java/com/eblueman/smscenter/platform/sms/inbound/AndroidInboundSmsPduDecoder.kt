@@ -28,8 +28,12 @@ class AndroidInboundSmsPduDecoder : InboundSmsDecoder {
         require(pdus.isNotEmpty() && pdus.size <= InboundSmsCommand.MAX_SEGMENTS) {
             "Invalid inbound SMS PDU count."
         }
-        require(pdus.all { it is ByteArray && it.isNotEmpty() }) {
-            "Malformed inbound SMS PDU entry."
+        require(
+            pdus.all {
+                it is ByteArray && it.isNotEmpty() && it.size <= MAX_INBOUND_PDU_BYTES
+            }
+        ) {
+            "Malformed or oversized inbound SMS PDU entry."
         }
 
         val subscriptionId = extractInboundSubscriptionId(intent)
@@ -60,6 +64,13 @@ class AndroidInboundSmsPduDecoder : InboundSmsDecoder {
         const val EXTRA_PDUS = "pdus"
     }
 }
+
+/**
+ * Generous bound above the standardized SMS user-data payload plus envelope
+ * overhead. It prevents untrusted/malformed Intent extras from causing
+ * unbounded per-segment allocations before the platform decoder is called.
+ */
+internal const val MAX_INBOUND_PDU_BYTES = 512
 
 /**
  * SMS_DELIVER specifies an optional Long extra named "subscription".
