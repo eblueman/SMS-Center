@@ -34,6 +34,8 @@ import org.junit.runner.RunWith;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Random;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -226,4 +228,34 @@ public class MmsPduParserHardeningTest {
             executor.shutdownNow();
         }
     }
+    @Test
+    public void rejectsOverlongWapHeaderString() throws Exception {
+        NotificationInd input = createNotification();
+        byte[] longLocation = new byte[4097];
+        Arrays.fill(longLocation, (byte) 'x');
+        input.setContentLocation(longLocation);
+
+        byte[] encoded = new PduComposer(targetContext(), input).make();
+        assertNotNull(encoded);
+        assertNull(new MmsPduParser().parseNotificationInd(encoded));
+    }
+
+    @Test
+    public void deterministicMalformedInputStressDoesNotCrashOrExhaustMemory() {
+        Random random = new Random(0x51A5C0DE);
+        MmsPduParser parser = new MmsPduParser();
+        assertNull(parser.parseNotificationInd(null));
+        assertNull(parser.parseNotificationInd(new byte[0]));
+
+        for (int i = 0; i < 1000; i++) {
+            byte[] input = new byte[random.nextInt(2049)];
+            random.nextBytes(input);
+            try {
+                parser.parseNotificationInd(input);
+            } catch (OutOfMemoryError error) {
+                fail("Malformed PDU corpus must remain within configured allocation bounds");
+            }
+        }
+    }
+
 }
