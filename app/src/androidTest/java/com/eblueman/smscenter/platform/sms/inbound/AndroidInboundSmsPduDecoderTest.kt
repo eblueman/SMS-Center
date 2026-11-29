@@ -70,6 +70,25 @@ class AndroidInboundSmsPduDecoderTest {
     }
 
     @Test
+    fun decodesKnownValidThreeGppDeliverPduThroughTelephonyIntentApi() {
+        // Fixture from Android CTS SmsMessageTest.java (AOSP):
+        // https://android.googlesource.com/platform/cts/+/3c3d33a/tests/tests/telephony/src/android/telephony/cts/SmsMessageTest.java
+        val pdu = hexToBytes(
+            "07916164260220F0040B914151245584F600006060605130308A04D4F29C0E"
+        )
+        val intent = smsDeliverIntent(SmsMessage.FORMAT_3GPP)
+            .putExtra("pdus", arrayOf(pdu) as java.io.Serializable)
+            .putExtra("subscription", 17L)
+
+        val command = decoder.decode(intent)
+
+        assertEquals("+14154255486", command.originatingAddress)
+        assertEquals("Test", command.body)
+        assertEquals(17, command.subscriptionId)
+        assertEquals(1, command.segmentCount)
+    }
+
+    @Test
     fun readsOptionalLongSubscriptionExtraFromSmsDeliver() {
         val intent = Intent(Telephony.Sms.Intents.SMS_DELIVER_ACTION)
             .putExtra("subscription", 17L)
@@ -95,4 +114,11 @@ class AndroidInboundSmsPduDecoderTest {
     private fun smsDeliverIntent(format: String) =
         Intent(Telephony.Sms.Intents.SMS_DELIVER_ACTION)
             .putExtra("format", format)
+
+    private fun hexToBytes(value: String): ByteArray {
+        require(value.length % 2 == 0)
+        return ByteArray(value.length / 2) { index ->
+            value.substring(index * 2, index * 2 + 2).toInt(16).toByte()
+        }
+    }
 }
