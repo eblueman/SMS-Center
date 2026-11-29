@@ -34,6 +34,10 @@ public class PduParser {
     private static final int MAX_PART_BYTES = 8 * 1024 * 1024;
     private static final long MAX_TOTAL_PART_BYTES = 8L * 1024 * 1024;
     private static final int MAX_PARSING_DEPTH = 4;
+    private static final int MAX_HEADER_COUNT = 128;
+    private static final int MAX_PART_HEADER_FIELDS = 64;
+    private static final int MAX_CONTENT_TYPE_PARAMETERS = 32;
+    private static final int MAX_WAP_STRING_BYTES = 4096;
     private int mPartCount;
     private long mTotalPartBytes;
     private int mParsingDepth;
@@ -287,7 +291,9 @@ public class PduParser {
         boolean keepParsing = true;
         PduHeaders headers = new PduHeaders();
 
+        int headerCount = 0;
         while (keepParsing && (pduDataStream.available() > 0)) {
+            if (++headerCount > MAX_HEADER_COUNT) return null;
             pduDataStream.mark(1);
             int headerField = extractByteValue(pduDataStream);
             /* parse custom text header */
@@ -1265,6 +1271,7 @@ public class PduParser {
         int temp = pduDataStream.read();
         if (!(-1 != temp)) { throw new IllegalArgumentException("Malformed MMS PDU"); }
         while ((-1 != temp) && ('\0' != temp)) {
+            if (out.size() >= MAX_WAP_STRING_BYTES) throw new IllegalArgumentException("MMS string exceeds limit");
             // check each of the character
             if (stringType == TYPE_TOKEN_STRING) {
                 if (isTokenCharacter(temp)) {
@@ -1421,7 +1428,9 @@ public class PduParser {
         int startPos = pduDataStream.available();
         int tempPos = 0;
         int lastLen = length;
+        int parameterCount = 0;
         while (0 < lastLen) {
+            if (++parameterCount > MAX_CONTENT_TYPE_PARAMETERS) throw new IllegalArgumentException("Too many MMS content-type parameters");
             int param = pduDataStream.read();
             if (!(-1 != param)) { throw new IllegalArgumentException("Malformed MMS PDU"); }
             lastLen--;
@@ -1678,7 +1687,9 @@ public class PduParser {
         int startPos = pduDataStream.available();
         int tempPos = 0;
         int lastLen = length;
+        int partHeaderCount = 0;
         while (0 < lastLen) {
+            if (++partHeaderCount > MAX_PART_HEADER_FIELDS) return false;
             int header = pduDataStream.read();
             if (!(-1 != header)) { throw new IllegalArgumentException("Malformed MMS PDU"); }
             lastLen--;
