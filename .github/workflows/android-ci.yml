@@ -93,7 +93,7 @@ jobs:
           cores: 4
           disable-animations: true
           emulator-boot-timeout: 1200
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest :core:mms-pdu:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.eblueman.smscenter.platform.sms.inbound.AndroidInboundSmsPduDecoderTest
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest :core:mms-pdu:connectedDebugAndroidTest
 
       - name: Upload PDU instrumentation reports
         if: always()
