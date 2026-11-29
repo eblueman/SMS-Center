@@ -8,8 +8,6 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.eblueman.smscenter.data.inbound.mms.InboundMmsOperationDao
 import com.eblueman.smscenter.data.inbound.mms.InboundMmsOperationEntity
-import com.eblueman.smscenter.data.send.MultipartSendOperationEntity
-import com.eblueman.smscenter.data.send.MultipartSendPartEntity
 
 @Database(
     entities = [
