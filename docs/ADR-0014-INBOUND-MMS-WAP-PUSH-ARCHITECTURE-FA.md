@@ -354,3 +354,22 @@ https://github.com/eblueman/SMS-Center/pull/49
 state قابل‌تغییر parser از static به instance تبدیل شده، logهای parser به no-op تبدیل شده‌اند، guard منفی/بازهٔ طول و recursion از framework parser backport شده و ورودی malformed در مرز parser به نتیجهٔ null تبدیل می‌شود. آزمون‌های instrumentation برای Notification-Ind، multipart، حد part، رشتهٔ بیش‌ازحد و corpus تصادفی اضافه شده‌اند.
 
 وضعیت: In Progress. تا زمانی که CI و آزمون API 26–36، fuzzing گسترده، بررسی کامل URI/persister و تست واقعی provider تمام نشده، این parser پذیرفته‌شده یا production-ready نیست.
+
+
+## Telephony MMS Provider writer — source audit and constraints
+
+بررسی کد AOSP `platform/packages/providers/TelephonyProvider/MmsProvider.java` نشان می‌دهد:
+- اگر `sub_id` در مقادیر insert پیام وجود نداشته باشد، provider از `getDefaultSmsSubscriptionId()` استفاده می‌کند. بنابراین در تمام عملیات پیام MMS باید subscription معتبر و صریح ارسال شود؛ حذف این فیلد یا fallback ممنوع است.
+- اگر `thread_id` مشخص نشده باشد، provider تنها در صورت وجود ستون `address` می‌تواند thread را ایجاد کند. برای group MMS باید مجموعهٔ شرکت‌کنندگان و حذف شمارهٔ خود دستگاه به‌صورت قابل اتکا حل شود؛ استفاده از sender-only یا حدس شمارهٔ خود دستگاه پذیرفته نیست.
+- درج part از مسیر `content://mms/{messageId}/part` انجام می‌شود. provider مسیر فایل را در فضای خصوصی خودش ایجاد می‌کند و `openFile` مسیر canonical را کنترل می‌کند. نوشتن مستقیم ستون داخلی `_data` یا تبدیل URI به مسیر فایل ممنوع است.
+- برای دادهٔ باینری باید پس از insert ردیف part، از `ContentResolver.openOutputStream(partUri)` استفاده شود؛ برای text/plain و application/smil، ستون `text` مسیر متنی provider است.
+- provider برای نام فایل از basename مقدار Content-Location استفاده می‌کند. در writer باید نام فایل تولیدشدهٔ امن استفاده شود؛ اگر حفظ Content-Location اصلی لازم باشد، تنها پس از ایجاد فایل و با آزمون سازگاری provider می‌توان metadata را به‌روزرسانی کرد.
+- درج message، part، address و نوشتن stream یک تراکنش اتمیک واحد نیست. طراحی باید staging/compensation و redelivery reconciliation داشته باشد و ادعای exactly-once نکند.
+
+### تصمیم موقت
+`PduPersister` از AOSP Messaging مستقیماً port نمی‌شود؛ به‌دلیل استفاده از URI-to-`_data` conversion، cache سراسری، helperهای اختصاصی اپ و lifecycle پیچیده. writer محدود و مبتنی بر public `Telephony.Mms` APIs طراحی خواهد شد. اجرای آن تا تعیین سیاست group-thread و آزمون روی API 26–36 و دستگاه واقعی متوقف نمی‌شود، اما پذیرش نهایی تا حل thread و provider failure/recovery باقی می‌ماند.
+
+منابع بررسی‌شده:
+- [AOSP TelephonyProvider MmsProvider.java](https://android.googlesource.com/platform/packages/providers/TelephonyProvider/+/refs/heads/main/src/com/android/providers/telephony/MmsProvider.java)
+- [Android Telephony.Mms API](https://developer.android.com/reference/android/provider/Telephony.Mms)
+- [Android Telephony.Threads API](https://developer.android.com/reference/android/provider/Telephony.Threads)
