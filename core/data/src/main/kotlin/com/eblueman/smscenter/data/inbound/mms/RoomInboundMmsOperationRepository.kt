@@ -21,7 +21,9 @@ class RoomInboundMmsOperationRepository(
     private val database: SmsCenterDatabase,
     private val privateDownloadAuthority: String,
     private val nowEpochMillis: () -> Long = System::currentTimeMillis,
-    private val operationIdFactory: () -> String = { UUID.randomUUID().toString() }
+    private val operationIdFactory: () -> String = { UUID.randomUUID().toString() },
+    private val transactionIdHasher: InboundMmsTransactionIdHasher =
+        AndroidKeystoreInboundMmsTransactionIdHasher()
 ) {
     private val dao: InboundMmsOperationDao
         get() = database.inboundMmsOperationDao()
@@ -35,10 +37,7 @@ class RoomInboundMmsOperationRepository(
         subscriptionId: Int,
         transactionId: String
     ): InboundMmsOperationCreateResult = database.runInTransaction(Callable {
-        val digest = InboundMmsOperationIdentity.transactionIdDigest(
-            subscriptionId,
-            transactionId
-        )
+        val digest = transactionIdHasher.digest(subscriptionId, transactionId)
         dao.findByIdempotencyKey(subscriptionId, digest)?.let {
             return@Callable InboundMmsOperationCreateResult.Duplicate(it)
         }
