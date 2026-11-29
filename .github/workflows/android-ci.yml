@@ -183,3 +183,69 @@ jobs:
             core/data/build/reports/androidTests/connected/**
           if-no-files-found: warn
           retention-days: 14
+
+
+  linux-kvm-experiment:
+    name: Experimental Android instrumentation (Ubuntu KVM)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check KVM availability
+        id: kvm
+        shell: bash
+        run: |
+          if [[ -e /dev/kvm && -r /dev/kvm && -w /dev/kvm ]]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            ls -l /dev/kvm
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::GitHub-hosted Ubuntu runner does not expose a usable /dev/kvm device."
+          fi
+
+      - name: Set up JDK 17
+        if: steps.kvm.outputs.available == 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        if: steps.kvm.outputs.available == 'true'
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Run app and data instrumentation tests on API 36 (Ubuntu KVM)
+        if: steps.kvm.outputs.available == 'true'
+        uses: ReactiveCircus/android-emulator-runner@e89f39f1abbbd05b1113a29cf4db69e7540cae5a
+        with:
+          api-level: 36
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          cores: 4
+          disable-animations: true
+          emulator-boot-timeout: 900
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest :core:data:connectedDebugAndroidTest
+
+      - name: Explain skipped Linux emulator experiment
+        if: steps.kvm.outputs.available != 'true'
+        run: echo "Linux KVM experiment was not executed because /dev/kvm is unavailable; the macOS instrumentation job remains the active emulator gate."
+
+      - name: Upload Ubuntu instrumentation reports
+        if: always() && steps.kvm.outputs.available == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sms-center-ubuntu-kvm-instrumentation-${{ github.sha }}
+          path: |
+            app/build/outputs/androidTest-results/connected/**
+            app/build/reports/androidTests/connected/**
+            core/data/build/outputs/androidTest-results/connected/**
+            core/data/build/reports/androidTests/connected/**
+          if-no-files-found: warn
+          retention-days: 14
