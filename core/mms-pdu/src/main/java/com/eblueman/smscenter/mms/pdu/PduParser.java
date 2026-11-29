@@ -1632,7 +1632,14 @@ public class PduParser {
             int endPos = pduDataStream.available();
             int parameterLen = length - (startPos - endPos);
             if (parameterLen > 0) {//have parameters
+                int parameterStart = pduDataStream.available();
                 parseContentTypeParams(pduDataStream, map, parameterLen);
+                // Parameter parsers must consume exactly the declared Content-Type
+                // parameter region. A WAP string must not read into the following
+                // part header/body and then leave a partially accepted PDU.
+                if (parameterStart - pduDataStream.available() != parameterLen) {
+                    return null;
+                }
             }
 
             if (parameterLen < 0) {
