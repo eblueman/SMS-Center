@@ -17,6 +17,8 @@ class InboundMmsPart private constructor(
     val contentId: String?,
     val contentLocation: String?,
     val fileName: String?,
+    val charset: Int?,
+    val contentDisposition: String?,
     private val payload: ByteArray
 ) {
     val sizeBytes: Int
@@ -30,7 +32,9 @@ class InboundMmsPart private constructor(
             payload: ByteArray,
             contentId: String? = null,
             contentLocation: String? = null,
-            fileName: String? = null
+            fileName: String? = null,
+            charset: Int? = null,
+            contentDisposition: String? = null
         ): InboundMmsPart {
             require(isValidMimeType(contentType)) { "Part content type is invalid." }
             require(payload.size <= ValidatedInboundMms.MAX_TOTAL_PART_BYTES) {
@@ -43,11 +47,15 @@ class InboundMmsPart private constructor(
                 "Content-Location"
             )
             validateFileName(fileName)
+            require(charset == null || charset in 0..65_535) { "Part charset is out of range." }
+            validateOptionalText(contentDisposition, 128, "Content-Disposition")
             return InboundMmsPart(
                 contentType = contentType,
                 contentId = contentId,
                 contentLocation = contentLocation,
                 fileName = fileName,
+                charset = charset,
+                contentDisposition = contentDisposition,
                 payload = payload.copyOf()
             )
         }
