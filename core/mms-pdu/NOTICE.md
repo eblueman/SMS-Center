@@ -13,3 +13,17 @@ The source is renamed into the application namespace and is not a call to Androi
 Security reference:
 - Android Security Bulletin November 2026: https://source.android.com/docs/security/bulletin/2026/2026-11-01/
 - CVE-2026-58814 patched framework parser source: https://android.googlesource.com/platform/frameworks/base/+/android14-security-release/telephony/common/com/google/android/mms/pdu/PduParser.java
+
+## Security hardening references
+
+The parser hardening in this module backports checks reviewed from:
+- Android framework parser: `platform/frameworks/base/telephony/common/com/google/android/mms/pdu/PduParser.java`
+- Branch: `android14-security-release`
+- Reference: https://android.googlesource.com/platform/frameworks/base/+/android14-security-release/telephony/common/com/google/android/mms/pdu/PduParser.java
+
+The regression fixtures in `MmsPduParserHardeningTest.java` are adapted from:
+- `platform/frameworks/base/tests/TelephonyCommonTests/src/com/google/android/mms/pdu/PduParserTest.java`
+- Branch: `android14-security-release`
+- Reference: https://android.googlesource.com/platform/frameworks/base/+/android14-security-release/tests/TelephonyCommonTests/src/com/google/android/mms/pdu/PduParserTest.java
+
+Both framework references are Apache License 2.0. Test fixture attribution is retained here; production parser code remains based on the Messaging mmslib source tree above for compatibility evaluation with its explicit-subscription persister.
