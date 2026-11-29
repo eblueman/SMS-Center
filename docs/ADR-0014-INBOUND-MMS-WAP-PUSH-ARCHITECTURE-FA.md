@@ -26,7 +26,7 @@
 | Textra SMS 4.89 — changelog مورخ 2026-11-13 | پشتیبانی SMS/MMS، گروه MMS و فشرده‌سازی خودکار تصویر/ویدئو در صفحهٔ رسمی Google Play؛ راهنمای Textra به محدودیت carrier و تنظیم Carrier Send Limit اشاره می‌کند | اندازهٔ MMS وابسته به carrier است؛ مقدار 1MB را نباید به‌صورت ثابت در برنامه hardcode کرد |
 | Chomp SMS 9.31 — 2026-11-28 | changelog رسمی فقط bug fix را ثبت می‌کند؛ صفحهٔ ویژگی‌ها blacklisting، quick reply و مدیریت گروه را مستند می‌کند | کیفیت MMS باید همراه با رفتارهای پیام‌رسانی و privacy ارزیابی شود؛ changelog به‌تنهایی اثبات‌کنندهٔ جزئیات parser نیست |
 | Fossify Messages 1.10.3 — 2026-11-09 | changelog منبع‌باز، پخش‌کنندهٔ صوتی درون‌خطی برای attachmentهای MMS و اصلاح خطاهای حذف SMS/MMS را ثبت می‌کند | رسانه فقط به‌صورت فایل خام کافی نیست؛ نمایش MIME-aware و سازگاری با lifecycle پیام اهمیت دارد |
-| Pulse SMS — Help Center مورخ 2026-05-01 و FAQ جاری | نیاز به Default SMS app، استفاده از روش‌های سیستمی Android برای MMS، تنظیم APN و محدودیت اندازه؛ FAQ گزارش می‌کند که نبود acknowledgment می‌تواند به دریافت تکراری MMS منجر شود | استفاده از API سیستم به‌تنهایی کافی نیست؛ ACK پروتکل، retry و deduplication باید بخشی از طراحی و آزمون باشند |
+| Pulse SMS — Help Center مورخ 2026-05-01 و FAQ جاری | نیاز به Default SMS app، استفاده از روش‌های سیستمی Android برای MMS، تنظیم APN و محدودیت اندازه؛ FAQ گزارش می‌کند که نبود acknowledgement می‌تواند به دریافت تکراری MMS منجر شود | استفاده از API سیستم به‌تنهایی کافی نیست؛ ACK پروتکل، retry و deduplication باید بخشی از طراحی و آزمون باشند |
 
 ### تفکیک شواهد و فرضیه‌ها
 
@@ -75,7 +75,10 @@ Receiver آینده فقط پیام‌های MMS WAP Push را می‌پذیرد
 - parser باید در برابر integer overflow/underflow، lengthهای منفی، allocationهای بزرگ، truncation، charset ناشناخته، multipart count جعلی، duplicate header و nested parameterهای غیرعادی مقاوم باشد.
 - تمام طول‌ها پیش از allocation اعتبارسنجی شوند؛ مجموع دادهٔ partها باید با اندازهٔ باقی‌ماندهٔ PDU و سقف کلی سازگار باشد.
 - تست fixture معتبر و malformed، property-based/fuzz، regression test برای هر CVE/bug شناخته‌شده و آزمون memory/CPU لازم است.
-- AOSP-derived بودن به‌تنهایی تضمین امنیت نیست. در سال 2026 یک integer-underflow در parser نمونهٔ MMS در AOSP ApiDemos گزارش و اصلاح شد؛ این شاهد، الزام audit و regression test را تقویت می‌کند و به‌تنهایی اثبات نمی‌کند تمام نسخه‌های parser یکسان آسیب‌پذیرند.
+- AOSP-derived بودن به‌تنهایی تضمین امنیت نیست. Android Security Bulletin نوامبر 2026 دو آسیب‌پذیری Critical از نوع DoS را ثبت کرده است: CVE-2026-58814 در `PduParser.parseContentType` به‌علت integer overflow و CVE-2026-58882 در `WapPushOverSms.decodeWapPdu` به‌علت integer overflow و out-of-bounds read؛ هر دو برای Android 14 تا 17 فهرست شده‌اند. patch level برابر 2026-11-05 یا بالاتر همهٔ موارد این bulletin را پوشش می‌دهد.
+- CVE-2026-58882 در decoder سیستمی WAP Push، پیش از تحویل Intent به برنامه رخ می‌دهد و برنامه قادر به patch کردن آن نیست. از APIهای hidden یا کپی `WapPushOverSms` استفاده نمی‌شود؛ آزمون روی دستگاه‌های patch‌شده و ثبت محدودیت سیستم‌عامل الزامی است.
+- CVE-2026-58814 نیز در parser سیستمی Android است؛ اگر parser مستقل vendored شود، باید اصلاحات متناظر و regression fixtureها را داشته باشد.
+- این CVEها به معنی آسیب‌پذیری تمام نسخه‌های parser یا همهٔ دستگاه‌ها نیستند؛ دامنهٔ نسخه و patch level باید از bulletin و OEM firmware بررسی شود.
 - هیچ parserی تا زمانی که revision pin، license notice، dependency audit و fuzz suite آماده نشده، به production اضافه نمی‌شود.
 
 ## 5. State machine و دوام
@@ -169,7 +172,7 @@ Receiver آینده فقط پیام‌های MMS WAP Push را می‌پذیرد
 - [ ] M-NotifyResp.ind و M-Acknowledge.ind در سناریوهای موفق/شکست/دریافت دستی/خودکار روی حداقل دو carrier واقعی آزموده شوند.
 - [ ] process death در هر مرز بین دریافت، insert، enqueue، download، callback، parse، persist و ACK آزموده شود.
 - [ ] هیچ PDU، متن، شماره، URL، APN، attachment bytes یا شناسهٔ قابل ردیابی در log/analytics/crash metadata وجود نداشته باشد.
-- [ ] آزمون Instrumentation واقعاً اجرا شود؛ skipped یا compile-only PASS نیست.
+- [ ] Instrumentation واقعاً اجرا شود؛ skipped یا compile-only PASS نیست.
 - [ ] Manifest/permissions/ROLE_SMS فقط در PR eligibility هماهنگ و پس از PASS تمام معیارها تغییر کند.
 
 ## 11. تصمیم‌های باز و گیت قبل از پیاده‌سازی
@@ -181,11 +184,16 @@ Receiver آینده فقط پیام‌های MMS WAP Push را می‌پذیرد
 5. اثبات اینکه `SmsManager.downloadMultimediaMessage` در نسخه‌های هدف ACK را خودکار ارسال نمی‌کند/می‌کند؛ سپس پیاده‌سازی ACK بدون ارسال تکراری.
 6. تعیین سقف carrier config و hard cap نهایی با شواهد دستگاه و محدودیت storage.
 7. تعیین سیاست auto-download در roaming، mobile data disabled، metered network و اندازهٔ بزرگ.
+8. تعیین سیاست سازگاری/هشدار برای دستگاه‌های Android 14–17 با security patch level پایین‌تر از 2026-11-05؛ این آسیب‌پذیری‌های سیستمی در اختیار برنامه نیستند.
 
 تا بسته‌شدن این گیت‌ها، هیچ parser یا receiver اجرایی MMS وارد production branch نمی‌شود و Issue #41 در وضعیت In Progress/Blocked باقی می‌ماند.
 
 ## منابع Android و AOSP
 
+- Android Security Bulletin — November 2026: https://source.android.com/docs/security/bulletin/2026/2026-11-01/
+- CVE-2026-58814 / PduParser integer overflow fix: https://android.googlesource.com/platform/development/+/30da2e23c0be535ebfc6c1dcd92e8acb01a7c96d/
+- CVE-2026-58882 / WapPushOverSms decodeWapPdu fix: https://android.googlesource.com/platform/frameworks/opt/telephony/+/71a0600c82464a945bd2ae8239c1c01ae18baf1b
+- Additional WAP Push DoS fix/tests: https://android.googlesource.com/platform/frameworks/opt/telephony/+/735d9672603fa206c4b43cb668c1aa273db70b97
 - Telephony.Sms.Intents / WAP_PUSH_DELIVER: https://developer.android.com/reference/android/provider/Telephony.Sms.Intents
 - SmsManager.downloadMultimediaMessage: https://developer.android.com/reference/android/telephony/SmsManager#downloadMultimediaMessage(android.content.Context,java.lang.String,android.net.Uri,android.os.Bundle,android.app.PendingIntent)
 - SmsManager.createForSubscriptionId: https://developer.android.com/reference/android/telephony/SmsManager#createForSubscriptionId(int)
@@ -194,7 +202,6 @@ Receiver آینده فقط پیام‌های MMS WAP Push را می‌پذیرد
 - AOSP MmsService download flow and service-side size bound: https://android.googlesource.com/platform/packages/services/Mms/+/refs/heads/master/src/com/android/mms/service/MmsService.java
 - AOSP Messaging download, persistence and M-NotifyResp/M-Acknowledge handling: https://android.googlesource.com/platform/packages/apps/Messaging/+/refs/heads/main/src/com/android/messaging/sms/MmsUtils.java
 - AOSP Messaging PDU parser source tree: https://android.googlesource.com/platform/packages/apps/Messaging/+/refs/heads/main/src/com/android/messaging/mmslib/pdu/
-- AOSP parser integer-underflow security fix in ApiDemos sample parser (2026): https://android.googlesource.com/platform/development/+/30da2e23c0be535ebfc6c1dcd92e8acb01a7c96d/
 - Archived third-party candidate (not approved): https://github.com/klinker41/android-smsmms
 - GPL-3.0 candidate (not approved): https://github.com/yasmanillanes/mms-pdu-manager
 
