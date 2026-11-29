@@ -17,10 +17,14 @@ class InboundMmsOperationIdentityTest {
         val second = InboundMmsOperationIdentity.transactionIdDigest(3, "tx-001")
         val otherSubscription =
             InboundMmsOperationIdentity.transactionIdDigest(4, "tx-001", key)
+        val otherKey = SecretKeySpec(ByteArray(32) { (it + 1).toByte() }, "HmacSHA256")
+        val otherKeyDigest =
+            InboundMmsOperationIdentity.transactionIdDigest(3, "tx-001", otherKey)
 
         assertEquals(64, first.length)
         assertEquals(first, second)
         assertNotEquals(first, otherSubscription)
+        assertNotEquals(first, otherKeyDigest)
     }
 
     @Test
