@@ -243,3 +243,24 @@ Receiver آینده فقط پیام‌های MMS WAP Push را می‌پذیرد
 - Framework PduParser patched source: https://android.googlesource.com/platform/frameworks/base/+/android14-security-release/telephony/common/com/google/android/mms/pdu/PduParser.java
 - Framework PduParser regression tests: https://android.googlesource.com/platform/frameworks/base/+/android14-security-release/tests/TelephonyCommonTests/src/com/google/android/mms/pdu/PduParserTest.java
 - WapPushOverSms system mitigation commit: https://android.googlesource.com/platform/frameworks/opt/telephony/+/735d9672603fa206c4b43cb668c1aa273db70b97
+
+
+## بررسی تکمیلی AOSP Messaging برای parser و persistence — 2026-11-29
+
+بررسی کد AOSP Messaging یک مسیر عملی‌تر از نوشتن PduPersister از صفر مشخص کرد:
+
+- ماژول `com.android.messaging.mmslib.pdu` شامل `PduParser`، `PduComposer`، `PduPersister`، `NotificationInd`، `RetrieveConf`، `PduBody` و `PduPart` است. header فایل‌های PduPersister مجوز Apache 2.0 را اعلام می‌کند.
+- این package کد application-level در AOSP Messaging است؛ استفاده از نسخهٔ vendored و auditشدهٔ آن با فراخوانی hidden API سیستم یکسان نیست. packageهای framework مانند `com.google.android.mms.pdu` و binderهای داخلی `IMms` همچنان مستقیم/reflective فراخوانی نمی‌شوند.
+- `MmsUtils.insertReceivedMmsMessage` در AOSP Messaging نمونهٔ صریحی از `PduPersister.persist(retrieveConf, Mms.Inbox.CONTENT_URI, subId, subPhoneNumber, null)` دارد؛ یعنی subscription ID صریح به persister داده می‌شود. سپس `DATE`، `TRANSACTION_ID` و `EXPIRY` از Notification-Ind روی row ذخیره‌شده update می‌شوند تا deduplication پس از حذف WAP Push نیز ممکن بماند.
+- `MmsUtils.sendNotifyResponseForMmsDownload` و `sendAcknowledgeForMmsDownload` نمونه‌های مرجع ساخت/ارسال ACK هستند. این توابع باید به‌عنوان reference protocol review شوند، نه کپی بدون بررسی.
+- `MmsService.importMms` داخلی است و از PduParser/PduPersister سیستم استفاده می‌کند؛ برنامه به آن API یا Binder داخلی وابسته نمی‌شود.
+- تصمیم اجرایی پیشنهادی اکنون دقیق‌تر است: parser/PDU model از AOSP Messaging با commit ثابت و Apache NOTICE در ماژول مستقل `:core:mms-pdu` ارزیابی شود؛ adapter ذخیره‌سازی مبتنی بر PduPersister در لایهٔ platform جدا بماند. وابستگی‌های اختصاصی Messaging (LogUtil، ParticipantData، UriUtil و غیره) باید حذف یا با abstractionهای کوچک و تست‌پذیر جایگزین شوند.
+- قبل از استفاده، `PduParser` باید با patchهای امنیتی Android 2026 تطبیق داده شود؛ هیچ تضمینی نیست که شاخهٔ جاری Messaging همان patchهای framework را به‌صورت خودکار داشته باشد.
+- بعد از `PduPersister.persist`، مقادیر `READ=0` و `SEEN=0` و subscription/transaction/expiry باید با update صریح و بررسی تعداد rowهای update شده تثبیت شوند. failure در update باید به‌عنوان persistence failure ثبت شود؛ row ناقص نباید موفق نمایش داده شود.
+- source reference:
+  - AOSP Messaging PDU classes: https://android.googlesource.com/platform/packages/apps/Messaging/+/refs/heads/main/src/com/android/messaging/mmslib/pdu/
+  - AOSP Messaging PduPersister (Apache 2.0 header and explicit subId persist): https://android.googlesource.com/platform/packages/apps/Messaging/+/refs/heads/main/src/com/android/messaging/mmslib/pdu/PduPersister.java
+  - AOSP Messaging receive persistence and ACK helpers: https://android.googlesource.com/platform/packages/apps/Messaging/+/refs/heads/main/src/com/android/messaging/sms/MmsUtils.java
+  - AOSP MmsService import path (internal reference only): https://android.googlesource.com/platform/packages/services/Mms/+/refs/heads/master/src/com/android/mms/service/MmsService.java
+
+این بررسی parser را برای پیاده‌سازی انتخاب‌پذیر می‌کند، اما تا pin شدن commit، بررسی license/dependency، audit CVE، fuzz و تست Telephony Provider، این گزینه هنوز Approved نیست.
