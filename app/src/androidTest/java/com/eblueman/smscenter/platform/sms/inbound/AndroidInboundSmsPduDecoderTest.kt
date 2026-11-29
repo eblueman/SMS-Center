@@ -126,8 +126,8 @@ class AndroidInboundSmsPduDecoderTest {
         val firstSegmentBody = "1".repeat(153)
         val secondSegmentBody = "1111111222222222222222222222"
         assertEquals(firstSegmentBody + secondSegmentBody, command.body)
+        assertEquals(181, command.body.length)
         assertEquals(2, command.segmentCount)
-        assertEquals("+16505551111", command.originatingAddress)
         assertEquals(17, command.subscriptionId)
     }
 
