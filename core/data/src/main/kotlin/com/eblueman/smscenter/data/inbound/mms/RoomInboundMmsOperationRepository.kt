@@ -137,7 +137,7 @@ class RoomInboundMmsOperationRepository(
                 uri.query == null &&
                 uri.fragment == null &&
                 uri.pathSegments.size == 1 &&
-                uri.lastPathSegment?.let { it.isNotBlank() && it.all(Char::isDigit) } == true
+                uri.lastPathSegment?.let { it.isNotBlank() && it.all { character -> character.isDigit() } } == true
         ) { "Provider URI must be a numeric Telephony MMS message item URI." }
 
         return database.runInTransaction(Callable {
