@@ -282,3 +282,21 @@ Receiver آینده فقط پیام‌های MMS WAP Push را می‌پذیرد
 - Public SmsManager API و deprecation: https://developer.android.com/reference/android/telephony/SmsManager
 - Framework MmsManager با annotation `@hide`: https://android.googlesource.com/platform/frameworks/base/+/main/mms/java/android/telephony/MmsManager.java
 - API diff مربوط به MmsManager در framework: https://android.googlesource.com/platform/frameworks/base/%2B/adb9ce4ffe87c91cd0cc35ac1d30bc17ce316661%5E2..adb9ce4ffe87c91cd0cc35ac1d30bc17ce316661/
+
+
+## نتیجهٔ audit اولیهٔ کد AOSP Messaging — Issue #48
+
+بررسی ایستا روی sourceهای AOSP Messaging نشان داد candidate بدون تغییر برای استفادهٔ مستقیم امن نیست:
+
+- `PduParser` دو field قابل‌تغییر static به نام‌های `mTypeParam` و `mStartParam` دارد؛ اجرای هم‌زمان چند parser می‌تواند state دو پیام را با هم مخلوط کند.
+- تعداد partها و طول header/data از PDU خوانده می‌شوند. مسیر `new byte[dataLength]` پس از parse یک unsigned length، سقف سخت برنامه‌ای برای هر part/کل پیام ندارد؛ قبل از تبدیل به Int یا allocation باید count، per-part و aggregate size محدود شوند.
+- برخی guardها فقط Java `assert` هستند؛ در build عادی production نباید به آن‌ها اتکا کرد.
+- `Log.v` در parser مقدارهای decoded header، متن و Content-Type را log می‌کند؛ این با سیاست privacy پروژه ناسازگار است و باید حذف شود.
+- `PduPersister` از singleton و global `PduCache` استفاده می‌کند و cache را با synchronized مدیریت می‌کند؛ همچنین URI/path conversion برای schemeهای content/file/http و cleanup DRM باید audit شود.
+- `PduPersister.persist` در API 22+ مقدار `subId` صریح را در `Telephony.Mms.SUBSCRIPTION_ID` قرار می‌دهد؛ مسیر قدیمی‌تر از `DEFAULT_SELF_SUB_ID` استفاده می‌کند، اما minSdk پروژه 26 است. بااین‌حال هر fallback باید در نسخهٔ vendored حذف و با تست اثبات شود.
+- AOSP-specific helperها مانند `SqliteWrapper`، `ParticipantData` و `OsUtil` باید جایگزین یا محدود شوند؛ انتقال کورکورانهٔ کل package مجاز نیست.
+- source blobهای بررسی‌شده در زمان audit: PduParser `e392fb...`، PduPersister `436867...`، MmsUtils `32f061...` و MmsFileProvider `eb498029...`. این hashها شناسهٔ محتوای فایل‌اند، نه commit pin نهایی.
+
+جزئیات و معیارهای hardening در Issue #48 آمده است: https://github.com/eblueman/SMS-Center/issues/48
+
+نتیجه: AOSP Messaging همچنان بهترین candidate برای بررسی است، اما parser و persister آن **برای vendor کردن یا استفادهٔ production تأیید نشده‌اند**. Issue #48 باید قبل از شروع پیاده‌سازی کامل #41 بسته شود.
