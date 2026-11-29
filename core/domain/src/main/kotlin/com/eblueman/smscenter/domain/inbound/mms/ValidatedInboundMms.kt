@@ -37,7 +37,8 @@ class InboundMmsPart private constructor(
             contentDisposition: String? = null
         ): InboundMmsPart {
             require(isValidMimeType(contentType)) { "Part content type is invalid." }
-            require(payload.size <= ValidatedInboundMms.MAX_TOTAL_PART_BYTES) {
+            val safePayload = payload.copyOf()
+            require(safePayload.size <= ValidatedInboundMms.MAX_TOTAL_PART_BYTES) {
                 "Part payload exceeds the supported size limit."
             }
             validateOptionalText(contentId, MAX_CONTENT_ID_CHARS, "Content-ID")
@@ -56,7 +57,7 @@ class InboundMmsPart private constructor(
                 fileName = fileName,
                 charset = charset,
                 contentDisposition = contentDisposition,
-                payload = payload.copyOf()
+                payload = safePayload
             )
         }
     }
@@ -129,6 +130,11 @@ class ValidatedInboundMms private constructor(
             transactionId: String? = null,
             subject: String? = null
         ): ValidatedInboundMms {
+            // Snapshot caller-owned collections before validating so a later mutation
+            // cannot change the exact data that crosses the Provider boundary.
+            val addressSnapshot = ArrayList(addresses)
+            val partSnapshot = ArrayList(parts)
+
             require(subscriptionId >= 0) {
                 "An explicit non-negative subscription ID is required."
             }
@@ -146,17 +152,17 @@ class ValidatedInboundMms private constructor(
                 countUtf8Bytes = true
             )
             validateOptionalText(subject, MAX_SUBJECT_CHARS, "Subject")
-            require(addresses.size in 1..MAX_ADDRESSES) {
+            require(addressSnapshot.size in 1..MAX_ADDRESSES) {
                 "MMS address count is outside the supported range."
             }
-            require(addresses.count { it.type == InboundMmsAddressType.FROM } == 1) {
+            require(addressSnapshot.count { it.type == InboundMmsAddressType.FROM } == 1) {
                 "Exactly one sender address is required."
             }
-            require(parts.size in 1..MAX_PARTS) {
+            require(partSnapshot.size in 1..MAX_PARTS) {
                 "MMS part count is outside the supported range."
             }
 
-            val totalPartBytes = parts.fold(0L) { total, part ->
+            val totalPartBytes = partSnapshot.fold(0L) { total, part ->
                 total + part.sizeBytes.toLong()
             }
             require(totalPartBytes <= MAX_TOTAL_PART_BYTES.toLong()) {
@@ -170,8 +176,8 @@ class ValidatedInboundMms private constructor(
                 subject = subject,
                 contentType = contentType,
                 messageSizeBytes = messageSizeBytes,
-                addresses = addresses,
-                parts = parts
+                addresses = addressSnapshot,
+                parts = partSnapshot
             )
         }
     }
