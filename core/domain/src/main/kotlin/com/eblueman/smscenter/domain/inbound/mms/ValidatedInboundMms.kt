@@ -206,7 +206,6 @@ private fun isValidMimeType(value: String): Boolean {
         return false
     }
     return value.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "!#$&^_.+-/" }
-^_.+-/" }
 }
 
 private fun validateOptionalText(
