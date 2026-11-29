@@ -40,12 +40,15 @@ class AndroidSmsSentPendingIntentFactory(
         operationId: String,
         partIndex: Int,
         subscriptionId: Int
-    ) {
+    ): Boolean {
         val callbackIntent = callbackIntent(operationId, partIndex, subscriptionId)
         val flags = PendingIntent.FLAG_IMMUTABLE or
             PendingIntent.FLAG_ONE_SHOT or
             PendingIntent.FLAG_NO_CREATE
-        PendingIntent.getBroadcast(context, partIndex, callbackIntent, flags)?.cancel()
+        val existing = PendingIntent.getBroadcast(context, partIndex, callbackIntent, flags)
+            ?: return false
+        existing.cancel()
+        return true
     }
 
     private fun callbackIntent(
