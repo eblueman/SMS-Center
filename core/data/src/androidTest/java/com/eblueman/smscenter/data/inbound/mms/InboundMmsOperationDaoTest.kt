@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import javax.crypto.spec.SecretKeySpec
 
 @RunWith(AndroidJUnit4::class)
 class InboundMmsOperationDaoTest {
@@ -153,7 +154,11 @@ class InboundMmsOperationDaoTest {
         operationId = operationId,
         subscriptionId = 3,
         transactionIdDigest =
-            InboundMmsOperationIdentity.transactionIdDigest(3, "transaction-1"),
+            InboundMmsOperationIdentity.transactionIdDigest(
+                3,
+                "transaction-1",
+                SecretKeySpec(ByteArray(32) { it.toByte() }, "HmacSHA256")
+            ),
         status = status.persistedValue,
         downloadContentUri = null,
         providerMessageUri = null,
