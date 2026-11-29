@@ -329,7 +329,7 @@ public class PduComposer {
          * From OMA-TS-MMS-ENC-V1_3-20050927-C:
          * Encoded-string-value = Text-string | Value-length Char-set Text-string
          */
-        assert (enStr != null);
+        if (enStr == null) throw new IllegalArgumentException("Encoded string value is required");
 
         final int charset = enStr.getCharacterSet();
         final byte[] textString = enStr.getTextString();
