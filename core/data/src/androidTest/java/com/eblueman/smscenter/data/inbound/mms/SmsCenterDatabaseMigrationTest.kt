@@ -24,21 +24,28 @@ class SmsCenterDatabaseMigrationTest {
 
     @Test
     fun migrationOneToTwoAddsJournalAndPreservesMultipartSmsRows() {
-        val database = helper.createDatabase(TEST_DATABASE_NAME, 1)
-        database.execSQL(
+        val legacyDatabase = helper.createDatabase(TEST_DATABASE_NAME, 1)
+        legacyDatabase.execSQL(
             "INSERT INTO multipart_send_operations " +
                 "(operation_id, subscription_id, status, created_at_epoch_millis, updated_at_epoch_millis) " +
                 "VALUES ('legacy-send', 4, 'QUEUED', 1000, 1000)"
         )
-        database.execSQL(
+        legacyDatabase.execSQL(
             "INSERT INTO multipart_send_parts " +
                 "(operation_id, part_index, status, failure_code) " +
                 "VALUES ('legacy-send', 0, 'PENDING', NULL)"
         )
+        legacyDatabase.close()
 
-        SmsCenterDatabase.MIGRATION_1_2.migrate(database)
+        // Runs the production migration and validates the complete v2 schema exported by Room.
+        val migratedDatabase = helper.runMigrationsAndValidate(
+            TEST_DATABASE_NAME,
+            2,
+            true,
+            SmsCenterDatabase.MIGRATION_1_2
+        )
 
-        database.query(
+        migratedDatabase.query(
             "SELECT operation_id, subscription_id, status " +
                 "FROM multipart_send_operations WHERE operation_id = 'legacy-send'"
         ).use { cursor ->
@@ -47,7 +54,7 @@ class SmsCenterDatabaseMigrationTest {
             assertEquals(4, cursor.getInt(1))
             assertEquals("QUEUED", cursor.getString(2))
         }
-        database.query(
+        migratedDatabase.query(
             "SELECT operation_id, part_index, status " +
                 "FROM multipart_send_parts WHERE operation_id = 'legacy-send'"
         ).use { cursor ->
@@ -56,14 +63,14 @@ class SmsCenterDatabaseMigrationTest {
             assertEquals(0, cursor.getInt(1))
             assertEquals("PENDING", cursor.getString(2))
         }
-        database.query(
+        migratedDatabase.query(
             "SELECT COUNT(*) FROM sqlite_master " +
                 "WHERE type = 'table' AND name = 'inbound_mms_operations'"
         ).use { cursor ->
             assertTrue(cursor.moveToFirst())
             assertEquals(1, cursor.getInt(0))
         }
-        database.query(
+        migratedDatabase.query(
             "PRAGMA table_info(inbound_mms_operations)"
         ).use { cursor ->
             val columns = mutableSetOf<String>()
@@ -74,7 +81,7 @@ class SmsCenterDatabaseMigrationTest {
             assertTrue("provider_message_uri" in columns)
         }
 
-        database.close()
+        migratedDatabase.close()
     }
 
     private companion object {
