@@ -70,7 +70,7 @@ jobs:
           retention-days: 14
 
   pdu-instrumentation:
-    name: Android and data instrumentation (macOS hardware-accelerated emulator)
+    name: Full app and data instrumentation (macOS hardware-accelerated emulator)
     if: github.event_name == 'pull_request'
     runs-on: macos-15-intel
     timeout-minutes: 45
@@ -114,7 +114,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           script: |
-            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.eblueman.smscenter.platform.sms.inbound.AndroidInboundSmsPduDecoderTest
+            ./gradlew --no-daemon :app:connectedDebugAndroidTest
             ./gradlew --no-daemon :core:data:connectedDebugAndroidTest
 
       - name: Upload PDU instrumentation reports
