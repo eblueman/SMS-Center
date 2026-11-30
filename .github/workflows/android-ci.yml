@@ -70,7 +70,7 @@ jobs:
           retention-days: 14
 
   pdu-instrumentation:
-    name: Android PDU decoder instrumentation (macOS hardware-accelerated emulator)
+    name: Android and data instrumentation (macOS hardware-accelerated emulator)
     if: github.event_name == 'pull_request'
     runs-on: macos-15-intel
     timeout-minutes: 45
@@ -113,7 +113,9 @@ jobs:
           cores: 4
           disable-animations: true
           emulator-boot-timeout: 900
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.eblueman.smscenter.platform.sms.inbound.AndroidInboundSmsPduDecoderTest
+          script: |
+            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.eblueman.smscenter.platform.sms.inbound.AndroidInboundSmsPduDecoderTest
+            ./gradlew --no-daemon :core:data:connectedDebugAndroidTest
 
       - name: Upload PDU instrumentation reports
         if: always()
@@ -123,6 +125,8 @@ jobs:
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
+            core/data/build/outputs/androidTest-results/connected/**
+            core/data/build/reports/androidTests/connected/**
           if-no-files-found: warn
           retention-days: 14
 
