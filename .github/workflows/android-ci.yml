@@ -119,8 +119,12 @@ jobs:
             trap 'adb logcat -d -b all > artifacts/emulator-logcat.txt 2>&1 || true' EXIT
 
             ./gradlew --no-daemon :app:connectedDebugAndroidTest
-            ./gradlew --no-daemon :core:data:connectedDebugAndroidTest
 
+            adb shell pm list instrumentation -f > artifacts/instrumentation-packages.txt
+            adb logcat -c
+            ./gradlew --no-daemon --stacktrace --info :core:data:connectedDebugAndroidTest
+
+            adb logcat -d -b all > artifacts/core-data-logcat.txt 2>&1 || true
             python3 .github/scripts/validate-android-instrumentation.py
 
       - name: Upload app and data instrumentation reports
