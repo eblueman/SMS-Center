@@ -40,7 +40,27 @@ repositories {
     mavenCentral()
 }
 
+// The Java plugin does not unpack Android AAR artifacts like the Android Gradle Plugin.
+// Robolectric's API 36 sandbox requires InstrumentationRegistry from monitor's classes.jar.
+val androidXTestMonitorAar by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+val androidXTestMonitorJar = layout.buildDirectory.file(
+    "robolectric-aar/androidx-test-monitor-1.8.0.jar"
+)
+val extractAndroidXTestMonitor = tasks.register<Copy>("extractAndroidXTestMonitor") {
+    from({ zipTree(androidXTestMonitorAar.singleFile) }) {
+        include("classes.jar")
+        rename { androidXTestMonitorJar.get().asFile.name }
+    }
+    into(androidXTestMonitorJar.get().asFile.parentFile)
+}
+
 dependencies {
+    add(androidXTestMonitorAar.name, "androidx.test:monitor:1.8.0@aar")
+    testRuntimeOnly(files(androidXTestMonitorJar))
+
     // Compile-only SDK stubs. Runtime Android classes are supplied by Robolectric's
     // instrumented framework jar inside its sandbox, not by this mockable android.jar.
     compileOnly(files(androidJar))
@@ -63,6 +83,7 @@ val fuzzArtifactDir = System.getenv("MMS_FUZZ_ARTIFACT_DIR")
     ?: layout.buildDirectory.dir("jazzer").get().asFile.absolutePath
 
 tasks.test {
+    dependsOn(extractAndroidXTestMonitor)
     useJUnitPlatform()
     workingDir = projectDir
     maxHeapSize = "1024m"
