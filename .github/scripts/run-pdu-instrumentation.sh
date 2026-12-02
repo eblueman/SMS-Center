@@ -5,6 +5,17 @@ set -Eeuo pipefail
 # Keep this orchestration in a checked-in script so multiline control flow is
 # interpreted by Bash rather than split into separate /bin/sh invocations.
 
+mkdir -p artifacts
+capture_failure_diagnostics() {
+  local status=$?
+  if (( status != 0 )); then
+    adb logcat -d -b all > artifacts/emulator-logcat.txt 2>&1 || true
+    adb shell dumpsys package > artifacts/package-manager-dumpsys.txt 2>&1 || true
+    adb shell getprop > artifacts/emulator-getprop.txt 2>&1 || true
+  fi
+}
+trap capture_failure_diagnostics EXIT
+
 for attempt in {1..120}; do
   booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
   package_service="$(adb shell service check package 2>/dev/null || true)"

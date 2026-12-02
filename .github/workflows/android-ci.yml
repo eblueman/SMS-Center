@@ -131,6 +131,7 @@ jobs:
             app/build/reports/androidTests/connected/**
             core/mms-pdu/build/outputs/androidTest-results/connected/**
             core/mms-pdu/build/reports/androidTests/connected/**
+            artifacts/**
           if-no-files-found: warn
           retention-days: 14
 
