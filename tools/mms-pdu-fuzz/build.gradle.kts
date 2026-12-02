@@ -41,25 +41,39 @@ repositories {
 }
 
 // The Java plugin does not unpack Android AAR artifacts like the Android Gradle Plugin.
-// Robolectric's API 36 sandbox requires InstrumentationRegistry from monitor's classes.jar.
+// Robolectric's API 36 sandbox requires AndroidX Test Monitor and its tracing runtime.
 val androidXTestMonitorAar by configurations.creating {
     isCanBeConsumed = false
     isCanBeResolved = true
+    isTransitive = false
+}
+val androidXTracingAar by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
 }
 val androidXTestMonitorJar = layout.buildDirectory.file(
     "robolectric-aar/androidx-test-monitor-1.8.0.jar"
 )
-val extractAndroidXTestMonitor = tasks.register<Copy>("extractAndroidXTestMonitor") {
+val androidXTracingJar = layout.buildDirectory.file(
+    "robolectric-aar/androidx-tracing-1.1.0.jar"
+)
+val extractAndroidXTestRuntimeAars = tasks.register<Copy>("extractAndroidXTestRuntimeAars") {
     from({ zipTree(androidXTestMonitorAar.singleFile) }) {
         include("classes.jar")
         rename { androidXTestMonitorJar.get().asFile.name }
     }
-    into(androidXTestMonitorJar.get().asFile.parentFile)
+    from({ zipTree(androidXTracingAar.singleFile) }) {
+        include("classes.jar")
+        rename { androidXTracingJar.get().asFile.name }
+    }
+    into(layout.buildDirectory.dir("robolectric-aar"))
 }
 
 dependencies {
     add(androidXTestMonitorAar.name, "androidx.test:monitor:1.8.0@aar")
-    testRuntimeOnly(files(androidXTestMonitorJar))
+    add(androidXTracingAar.name, "androidx.tracing:tracing:1.1.0@aar")
+    testRuntimeOnly(files(androidXTestMonitorJar, androidXTracingJar))
 
     // Compile-only SDK stubs. Runtime Android classes are supplied by Robolectric's
     // instrumented framework jar inside its sandbox, not by this mockable android.jar.
@@ -83,7 +97,7 @@ val fuzzArtifactDir = System.getenv("MMS_FUZZ_ARTIFACT_DIR")
     ?: layout.buildDirectory.dir("jazzer").get().asFile.absolutePath
 
 tasks.test {
-    dependsOn(extractAndroidXTestMonitor)
+    dependsOn(extractAndroidXTestRuntimeAars)
     useJUnitPlatform()
     workingDir = projectDir
     maxHeapSize = "1024m"
