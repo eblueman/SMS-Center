@@ -13,6 +13,7 @@ The current prototype uses:
 - Instrumented Android framework API 36, loaded by Robolectric's sandbox and framework shadows.
 - JDK 21 for the API 36 Robolectric runtime; production parser sources are still compiled with Java 17 bytecode compatibility.
 - The exact production sources under `core/mms-pdu/src/main/java`; no parser copy, custom Android shim, or runtime use of the mockable SDK `android.jar`.
+- Google Maven and Maven Central repositories for the pinned Robolectric and AndroidX test dependencies.
 
 The test performs a framework smoke check against `SparseArray` and `Uri` inside the Robolectric sandbox before fuzzing. This is Android framework bytecode execution under Robolectric, **not ART execution on a device**. The separate API 36 AndroidJUnit4 instrumentation workflow remains the evidence for actual emulator/ART behavior.
 
@@ -24,6 +25,8 @@ For every non-empty input, the Jazzer target invokes both public parser entry po
 
 - `MmsPduParser.parseNotificationInd(byte[])`
 - `MmsPduParser.parseRetrieveConf(byte[])`
+
+Jazzer instruments the production parser package and explicitly excludes the fuzz test and seed-provider classes from coverage accounting.
 
 The corpus contains:
 - A valid synthetic Notification-Ind generated from the existing parser fixture shape.

@@ -29,6 +29,7 @@ jazzer.internal.arg.3=-timeout=$TIMEOUT_SECONDS
 jazzer.internal.arg.4=-rss_limit_mb=$RSS_LIMIT_MB
 jazzer.internal.arg.5=-print_final_stats=1
 jazzer.instrumentation_includes=com.eblueman.smscenter.mms.pdu.**
+jazzer.instrumentation_excludes=com.eblueman.smscenter.mms.pdu.MmsPduFuzzTest,com.eblueman.smscenter.mms.pdu.HexCorpusArgumentsProvider
 jazzer.coverage_report=$ARTIFACT_DIR/coverage.txt
 jazzer.coverage_dump=$ARTIFACT_DIR/coverage.exec
 EOF

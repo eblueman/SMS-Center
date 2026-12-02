@@ -35,6 +35,8 @@ sourceSets {
 }
 
 repositories {
+    // Robolectric's AndroidX Test dependencies are published to Google's Maven repository.
+    google()
     mavenCentral()
 }
 
