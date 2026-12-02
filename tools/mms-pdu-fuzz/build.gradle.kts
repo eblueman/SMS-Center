@@ -42,12 +42,12 @@ repositories {
 
 // The Java plugin does not unpack Android AAR artifacts like the Android Gradle Plugin.
 // Robolectric's API 36 sandbox requires AndroidX Test Monitor and its tracing runtime.
-val androidXTestMonitorAar by configurations.creating {
+val androidXTestMonitorAar = configurations.create("androidXTestMonitorAar") {
     isCanBeConsumed = false
     isCanBeResolved = true
     isTransitive = false
 }
-val androidXTracingAar by configurations.creating {
+val androidXTracingAar = configurations.create("androidXTracingAar") {
     isCanBeConsumed = false
     isCanBeResolved = true
     isTransitive = false
@@ -87,8 +87,6 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter")
     testImplementation("org.robolectric:robolectric:4.19-beta-1")
     testImplementation("org.robolectric:junit-platform:4.19-beta-1")
-    // Robolectric JUnit Platform startup resolves InstrumentationRegistry from AndroidX Test Monitor.
-    testRuntimeOnly("androidx.test:monitor:1.8.0")
     testImplementation("com.code-intelligence:jazzer-junit:0.30.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.14.4")
 }
