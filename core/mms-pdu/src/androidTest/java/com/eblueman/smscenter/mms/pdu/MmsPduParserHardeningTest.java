@@ -426,6 +426,101 @@ public class MmsPduParserHardeningTest {
         }
     }
 
+
+    private static byte[] mutateSeed(byte[] seed, Random random) {
+        int operation = random.nextInt(6);
+        if (operation == 0) {
+            return Arrays.copyOf(seed, random.nextInt(seed.length + 1));
+        }
+
+        if (operation == 1) {
+            byte[] mutated = seed.clone();
+            int flips = 1 + random.nextInt(4);
+            for (int i = 0; i < flips; i++) {
+                int offset = random.nextInt(mutated.length);
+                mutated[offset] ^= (byte) (1 << random.nextInt(8));
+            }
+            return mutated;
+        }
+
+        if (operation == 2) {
+            byte[] mutated = seed.clone();
+            int offset = random.nextInt(mutated.length);
+            int count = 1 + random.nextInt(Math.min(8, mutated.length - offset));
+            random.nextBytes(mutated); // Start from a fully mutated byte distribution.
+            System.arraycopy(seed, 0, mutated, 0, seed.length);
+            for (int i = 0; i < count; i++) {
+                mutated[offset + i] = (byte) random.nextInt(256);
+            }
+            return mutated;
+        }
+
+        if (operation == 3) {
+            int offset = random.nextInt(seed.length + 1);
+            int count = 1 + random.nextInt(8);
+            byte[] mutated = new byte[seed.length + count];
+            System.arraycopy(seed, 0, mutated, 0, offset);
+            byte[] inserted = new byte[count];
+            random.nextBytes(inserted);
+            System.arraycopy(inserted, 0, mutated, offset, count);
+            System.arraycopy(seed, offset, mutated, offset + count, seed.length - offset);
+            return mutated;
+        }
+
+        if (operation == 4) {
+            int start = random.nextInt(seed.length);
+            int count = 1 + random.nextInt(Math.min(16, seed.length - start));
+            int insertion = random.nextInt(seed.length + 1);
+            byte[] mutated = new byte[seed.length + count];
+            System.arraycopy(seed, 0, mutated, 0, insertion);
+            System.arraycopy(seed, start, mutated, insertion, count);
+            System.arraycopy(seed, insertion, mutated, insertion + count, seed.length - insertion);
+            return mutated;
+        }
+
+        byte[] mutated = seed.clone();
+        int offset = random.nextInt(mutated.length);
+        int[] boundaries = new int[] {0x00, 0x01, 0x7F, 0x80, 0xFE, 0xFF};
+        mutated[offset] = (byte) boundaries[random.nextInt(boundaries.length)];
+        return mutated;
+    }
+
+    @Test
+    public void seededMutationFuzzingOfValidPduSeedsDoesNotCrashOrExhaustMemory()
+            throws Exception {
+        byte[] notification = toWireValidNotificationPdu(
+                new PduComposer(targetContext(), createNotification()).make());
+
+        SendReq retrieveSeed = createSendRequest(
+                3, "mutation-fuzz", ContentType.MMS_MULTIPART_RELATED);
+        byte[] retrieveConf = new PduComposer(targetContext(), retrieveSeed).make();
+        assertNotNull(retrieveConf);
+        assertEquals((byte) PduHeaders.MESSAGE_TYPE_SEND_REQ, retrieveConf[1]);
+        retrieveConf[1] = (byte) PduHeaders.MESSAGE_TYPE_RETRIEVE_CONF;
+
+        byte[][] seeds = new byte[][] {notification, retrieveConf};
+        Random random = new Random(0x4D4D5346);
+        MmsPduParser parser = new MmsPduParser();
+        int executions = 0;
+
+        for (byte[] seed : seeds) {
+            for (int i = 0; i < 2048; i++) {
+                byte[] mutated = mutateSeed(seed, random);
+                try {
+                    parser.parseNotificationInd(mutated);
+                    parser.parseRetrieveConf(mutated);
+                    executions += 2;
+                } catch (OutOfMemoryError error) {
+                    fail("Mutated PDU exceeded parser allocation bounds at case " + i);
+                } catch (StackOverflowError error) {
+                    fail("Mutated PDU exceeded parser recursion bounds at case " + i);
+                }
+            }
+        }
+
+        assertEquals(8192, executions);
+    }
+
     @Test
     public void deterministicMalformedInputStressDoesNotCrashOrExhaustMemory() {
         Random random = new Random(0x51A5C0DE);
