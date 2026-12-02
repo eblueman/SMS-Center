@@ -45,6 +45,9 @@ dependencies {
     // instrumented framework jar inside its sandbox, not by this mockable android.jar.
     compileOnly(files(androidJar))
     testCompileOnly(files(androidJar))
+    // Robolectric's JUnit Platform discovery resolves @Config's Android type defaults
+    // in the host classloader. Actual tests still run with Robolectric's instrumented jar.
+    testRuntimeOnly("org.robolectric:android-all:16-robolectric-13921718-2")
 
     testImplementation(platform("org.junit:junit-bom:5.14.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
