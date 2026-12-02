@@ -138,3 +138,4 @@ These semantics are at-least-once processing with reconciliation, not an exactly
 - [PR #52 — inbound MMS durable journal](https://github.com/eblueman/SMS-Center/pull/52)
 - [Issue #55 — crash-recoverable Telephony MMS Provider writer](https://github.com/eblueman/SMS-Center/issues/55)
 - [Issue #56 — coverage-guided fuzzing and regression corpus](https://github.com/eblueman/SMS-Center/issues/56)
+- [Issue #57 — subscription-scoped MMS download adapter](https://github.com/eblueman/SMS-Center/issues/57)
