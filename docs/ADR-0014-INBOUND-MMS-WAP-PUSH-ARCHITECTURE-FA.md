@@ -136,3 +136,4 @@ These semantics are at-least-once processing with reconciliation, not an exactly
 - [Issue #48 — MMS parser and integration security](https://github.com/eblueman/SMS-Center/issues/48)
 - [PR #49 — isolated MMS PDU parser](https://github.com/eblueman/SMS-Center/pull/49)
 - [PR #52 — inbound MMS durable journal](https://github.com/eblueman/SMS-Center/pull/52)
+- [Issue #55 — crash-recoverable Telephony MMS Provider writer](https://github.com/eblueman/SMS-Center/issues/55)
