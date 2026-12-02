@@ -45,3 +45,6 @@ Synthetic hexadecimal seeds are decoded into a temporary corpus. Crash artifacts
 - Complete dependency/SCA and license review before making this a required CI gate.
 
 Until those checks pass, this is a prototype workflow, not an accepted security control. Keep Issue #56 Planned and preserve the existing deterministic mutation instrumentation test.
+
+
+The prototype workflow is registered on the parser integration branch so pull requests targeting that branch can execute it; this workflow remains separate from the required Android CI workflow.
