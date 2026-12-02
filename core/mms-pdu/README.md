@@ -51,15 +51,14 @@ From the repository root:
 ./gradlew :core:mms-pdu:connectedDebugAndroidTest
 ```
 
-CI also runs the app inbound-SMS decoder instrumentation suite. The workflow validates Android Package Manager readiness and fails unless XML reports contain the expected executed tests. Current-head CI run #199 on API 36 passed: app/PDU instrumentation 15/15 and parser instrumentation 20/20, with zero failures and errors; Build/JVM/Lint also passed. API 26–35 and real-device/OEM/carrier validation remain outstanding.
+CI also runs the app inbound-SMS decoder instrumentation suite. The workflow validates Android Package Manager readiness and fails unless XML reports contain the expected executed tests. Current-head CI run #206 on API 36 passed on PR head `e1c4f5f8ad535f33bbdb6d2c1ffeb3c94b0598c3`: app/PDU instrumentation 15/15 and parser instrumentation 21/21, with zero failures, errors or skipped tests; Build/JVM/Lint also passed. The seeded mutation test executed successfully. API 26–35 and real-device/OEM/carrier validation remain outstanding.
 
 ## Provenance and status
 
 - Full canonical Apache License 2.0 (Version 2.0, January 2004) text for redistribution: [LICENSE-2.0.txt](LICENSE-2.0.txt)
 - Source notices, adapted-file modification notices and framework test-fixture attribution: [NOTICE.md](NOTICE.md)
 - Exact upstream commit, directory tree IDs and per-file blob IDs: [UPSTREAM-SOURCES.md](UPSTREAM-SOURCES.md)
-- Apache-2.0 notices: [NOTICE.md](NOTICE.md)
-- Architecture and integration gates: [ADR-0014](../../docs/ADR-0014-INBOUND-MMS-WAP-PUSH-ARCHITECTURE-FA.md)
+- Architecture, PduPersister compatibility assessment and integration gates: [ADR-0014](../../docs/ADR-0014-INBOUND-MMS-WAP-PUSH-ARCHITECTURE-FA.md)
 - Security tracking: [Issue #48](https://github.com/eblueman/SMS-Center/issues/48)
 - Implementation candidate: [Draft PR #49](https://github.com/eblueman/SMS-Center/pull/49)
 
