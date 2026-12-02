@@ -447,7 +447,6 @@ public class MmsPduParserHardeningTest {
             byte[] mutated = seed.clone();
             int offset = random.nextInt(mutated.length);
             int count = 1 + random.nextInt(Math.min(8, mutated.length - offset));
-            random.nextBytes(mutated); // Start from a fully mutated byte distribution.
             System.arraycopy(seed, 0, mutated, 0, seed.length);
             for (int i = 0; i < count; i++) {
                 mutated[offset + i] = (byte) random.nextInt(256);
