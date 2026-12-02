@@ -33,7 +33,7 @@ MMS_FUZZ_RUNS=10000 bash tools/mms-pdu-fuzz/run-fuzz.sh
 
 Defaults are deliberately bounded: 10,000 executions, 1 MiB maximum input, 10 seconds per input, and a 2 GiB RSS limit. The longer scheduled budget and API 26–36 matrix are not configured by this prototype.
 
-Synthetic hexadecimal seeds are decoded into a temporary corpus. Crash artifacts and the coverage report are written under `artifacts/mms-pdu-fuzz`; never add real user PDUs, message content, phone numbers, or private carrier samples.
+Synthetic hexadecimal seeds are decoded into `artifacts/mms-pdu-fuzz/corpus`; Jazzer-mutated corpus entries, crash artifacts and the coverage report remain under that same uploadable artifact directory. Never add real user PDUs, message content, phone numbers, or private carrier samples.
 
 ## Prototype acceptance gates
 
