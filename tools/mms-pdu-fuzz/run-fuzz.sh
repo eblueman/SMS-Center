@@ -64,7 +64,12 @@ test -f "$TARGET_CLASSES/com/eblueman/smscenter/mms/pdu/fuzz/MmsPduFuzzTarget.cl
 for seed in "$ROOT_DIR"/tools/mms-pdu-fuzz/corpus/*.hex; do
   [[ -f "$seed" ]] || continue
   name="$(basename "$seed" .hex)"
-  tr -d '[:space:]' < "$seed" | xxd -r -p > "$CORPUS_DIR/$name"
+  python3 - "$seed" "$CORPUS_DIR/$name" <<'PY'
+import pathlib
+import sys
+source = pathlib.Path(sys.argv[1]).read_text(encoding="ascii")
+pathlib.Path(sys.argv[2]).write_bytes(bytes.fromhex(source))
+PY
 done
 
 RUNS="${MMS_FUZZ_RUNS:-10000}"
