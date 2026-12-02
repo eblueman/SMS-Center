@@ -1,6 +1,13 @@
 name: MMS PDU Jazzer prototype
 
 on:
+  push:
+    branches:
+      - "security/mms-pdu-jazzer-prototype"
+    paths:
+      - "core/mms-pdu/src/main/java/**"
+      - "tools/mms-pdu-fuzz/**"
+      - ".github/workflows/mms-pdu-fuzz-prototype.yml"
   pull_request:
     paths:
       - "core/mms-pdu/src/main/java/**"
