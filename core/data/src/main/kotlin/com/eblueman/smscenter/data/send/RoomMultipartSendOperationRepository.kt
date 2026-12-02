@@ -184,6 +184,12 @@ class RoomMultipartSendOperationRepository(
 
     override fun reconcileInterruptedOperations(): List<MultipartSendOperation> =
         database.runInTransaction(Callable {
+            // Snapshot existing terminal rows before queued operations are
+            // transitioned below; otherwise those rows are returned twice.
+            val previouslyNotDispatched =
+                dao.findOperationsByStatus(MultipartSendStatus.NOT_DISPATCHED.name)
+                    .mapNotNull { load(it.operationId) }
+
             val notDispatched = dao.findOperationsByStatus(MultipartSendStatus.QUEUED.name)
                 .mapNotNull { entity ->
                     val current = load(entity.operationId) ?: return@mapNotNull null
@@ -219,10 +225,6 @@ class RoomMultipartSendOperationRepository(
                         }
                     }
                 }
-
-            val previouslyNotDispatched =
-                dao.findOperationsByStatus(MultipartSendStatus.NOT_DISPATCHED.name)
-                    .mapNotNull { load(it.operationId) }
 
             previouslyNotDispatched + notDispatched + reconciliationRequired
         })
