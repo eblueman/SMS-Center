@@ -39,7 +39,7 @@ These are product safety limits, not MMS protocol maxima. Messages exceeding a l
 - Java `assert` is not used as runtime input validation.
 - PDU-derived Android Log output is disabled.
 - `multipart/alternative` Retrieve-Conf retains the first representation; `multipart/mixed` and `multipart/related` retain all parts.
-- AOSP framework malformed-PDU regression fixtures and a deterministic malformed-input stress test are included.
+- AOSP framework malformed-PDU regression fixtures, deterministic random-byte stress, and reproducible seeded mutation fuzzing from valid Notification-Ind and Retrieve-Conf seeds are included. The mutation test executes 8,192 parser entry-point calls across truncation, bit flips, byte replacement, insertion, duplication and boundary-byte mutations.
 
 ## Verification
 
@@ -51,7 +51,7 @@ From the repository root:
 ./gradlew :core:mms-pdu:connectedDebugAndroidTest
 ```
 
-CI also runs the app inbound-SMS decoder instrumentation suite. The workflow validates Android Package Manager readiness and fails unless XML reports contain the expected executed tests. Instrumentation on a hardware-accelerated API 36 emulator is still pending.
+CI also runs the app inbound-SMS decoder instrumentation suite. The workflow validates Android Package Manager readiness and fails unless XML reports contain the expected executed tests. Current-head CI run #199 on API 36 passed: app/PDU instrumentation 15/15 and parser instrumentation 20/20, with zero failures and errors; Build/JVM/Lint also passed. API 26–35 and real-device/OEM/carrier validation remain outstanding.
 
 ## Provenance and status
 
@@ -61,4 +61,4 @@ CI also runs the app inbound-SMS decoder instrumentation suite. The workflow val
 - Security tracking: [Issue #48](https://github.com/eblueman/SMS-Center/issues/48)
 - Implementation candidate: [Draft PR #49](https://github.com/eblueman/SMS-Center/pull/49)
 
-**Status: In Progress.** Do not integrate into production until build, API 26–36 instrumentation, fuzzing, parser/persister compatibility review, Telephony Provider tests and real-device validation are accepted.
+**Status: In Progress.** API 36 emulator instrumentation and seeded mutation fuzz coverage pass on the current PR head. This is not coverage-guided fuzzing and does not replace API 26–35, real-device/OEM/carrier validation, parser/persister compatibility review, Telephony Provider tests or license review. Do not integrate into production until all release gates are accepted.
