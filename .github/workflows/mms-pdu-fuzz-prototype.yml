@@ -40,6 +40,9 @@ jobs:
         with:
           packages: platform-tools
 
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
       - name: Assemble parser module
         run: ./gradlew --no-daemon :core:mms-pdu:assembleDebug
 
