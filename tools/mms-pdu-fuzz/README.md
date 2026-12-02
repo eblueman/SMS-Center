@@ -67,3 +67,5 @@ Until those checks pass, this is a prototype workflow, not an accepted security 
 ## GitHub Actions registration
 
 The prototype workflow is registered on `main` by PR #59. The branch-scoped `push` trigger runs only for `security/mms-pdu-jazzer-prototype` and only when parser, fuzz harness, or workflow files change. This registration remains separate from the required Android CI workflow.
+
+The executable fuzz test is `MmsPduFuzzTest`; malformed hexadecimal seeds are supplied by `HexCorpusArgumentsProvider`, while valid synthetic seeds are generated in the Robolectric test lifecycle and placed in the writable libFuzzer corpus directory.
