@@ -1,6 +1,13 @@
 name: MMS PDU Jazzer prototype
 
 on:
+  push:
+    branches:
+      - "security/mms-pdu-jazzer-prototype"
+    paths:
+      - "core/mms-pdu/src/main/java/**"
+      - "tools/mms-pdu-fuzz/**"
+      - ".github/workflows/mms-pdu-fuzz-prototype.yml"
   pull_request:
     paths:
       - "core/mms-pdu/src/main/java/**"
@@ -39,6 +46,9 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Assemble parser module
         run: ./gradlew --no-daemon :core:mms-pdu:assembleDebug
