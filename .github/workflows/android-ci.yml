@@ -118,13 +118,15 @@ jobs:
             mkdir -p artifacts
             trap 'adb logcat -d -b all > artifacts/emulator-logcat.txt 2>&1 || true' EXIT
 
-            ./gradlew --no-daemon :app:connectedDebugAndroidTest
+            adb logcat -c
+            ./gradlew --no-daemon --stacktrace --info :app:connectedDebugAndroidTest
+            adb logcat -d -b all > artifacts/app-logcat.txt 2>&1 || true
 
             adb shell pm list instrumentation -f > artifacts/instrumentation-packages.txt
             adb logcat -c
             ./gradlew --no-daemon --stacktrace --info :core:data:connectedDebugAndroidTest
-
             adb logcat -d -b all > artifacts/core-data-logcat.txt 2>&1 || true
+
             python3 .github/scripts/validate-android-instrumentation.py
 
       - name: Upload app and data instrumentation reports
@@ -137,6 +139,9 @@ jobs:
             app/build/reports/androidTests/connected/**
             core/data/build/outputs/androidTest-results/connected/**
             core/data/build/reports/androidTests/connected/**
+            artifacts/app-logcat.txt
+            artifacts/core-data-logcat.txt
+            artifacts/instrumentation-packages.txt
             artifacts/emulator-logcat.txt
           if-no-files-found: warn
           retention-days: 14
