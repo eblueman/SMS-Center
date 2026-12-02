@@ -1,0 +1,59 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "f1d39839ed557451fb1efed3775832d9",
+    "entities": [
+      {
+        "tableName": "multipart_send_operations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`operation_id` TEXT NOT NULL, `subscription_id` INTEGER NOT NULL, `status` TEXT NOT NULL, `created_at_epoch_millis` INTEGER NOT NULL, `updated_at_epoch_millis` INTEGER NOT NULL, PRIMARY KEY(`operation_id`))",
+        "fields": [
+          {"fieldPath":"operationId","columnName":"operation_id","affinity":"TEXT","notNull":true},
+          {"fieldPath":"subscriptionId","columnName":"subscription_id","affinity":"INTEGER","notNull":true},
+          {"fieldPath":"status","columnName":"status","affinity":"TEXT","notNull":true},
+          {"fieldPath":"createdAtEpochMillis","columnName":"created_at_epoch_millis","affinity":"INTEGER","notNull":true},
+          {"fieldPath":"updatedAtEpochMillis","columnName":"updated_at_epoch_millis","affinity":"INTEGER","notNull":true}
+        ],
+        "primaryKey":{"autoGenerate":false,"columnNames":["operation_id"]}
+      },
+      {
+        "tableName": "multipart_send_parts",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`operation_id` TEXT NOT NULL, `part_index` INTEGER NOT NULL, `status` TEXT NOT NULL, `failure_code` INTEGER, PRIMARY KEY(`operation_id`, `part_index`), FOREIGN KEY(`operation_id`) REFERENCES `multipart_send_operations`(`operation_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {"fieldPath":"operationId","columnName":"operation_id","affinity":"TEXT","notNull":true},
+          {"fieldPath":"partIndex","columnName":"part_index","affinity":"INTEGER","notNull":true},
+          {"fieldPath":"status","columnName":"status","affinity":"TEXT","notNull":true},
+          {"fieldPath":"failureCode","columnName":"failure_code","affinity":"INTEGER"}
+        ],
+        "primaryKey":{"autoGenerate":false,"columnNames":["operation_id","part_index"]},
+        "indices":[{"name":"index_multipart_send_parts_operation_id","unique":false,"columnNames":["operation_id"],"orders":[],"createSql":"CREATE INDEX IF NOT EXISTS `index_multipart_send_parts_operation_id` ON `${TABLE_NAME}` (`operation_id`)"}],
+        "foreignKeys":[{"table":"multipart_send_operations","onDelete":"CASCADE","onUpdate":"NO ACTION","columns":["operation_id"],"referencedColumns":["operation_id"]}]
+      },
+      {
+        "tableName": "inbound_mms_operations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`operation_id` TEXT NOT NULL, `subscription_id` INTEGER NOT NULL, `transaction_id_digest` TEXT NOT NULL, `status` TEXT NOT NULL, `download_content_uri` TEXT, `provider_message_uri` TEXT, `failure_code` INTEGER, `attempt_count` INTEGER NOT NULL, `created_at_epoch_millis` INTEGER NOT NULL, `updated_at_epoch_millis` INTEGER NOT NULL, PRIMARY KEY(`operation_id`))",
+        "fields": [
+          {"fieldPath":"operationId","columnName":"operation_id","affinity":"TEXT","notNull":true},
+          {"fieldPath":"subscriptionId","columnName":"subscription_id","affinity":"INTEGER","notNull":true},
+          {"fieldPath":"transactionIdDigest","columnName":"transaction_id_digest","affinity":"TEXT","notNull":true},
+          {"fieldPath":"status","columnName":"status","affinity":"TEXT","notNull":true},
+          {"fieldPath":"downloadContentUri","columnName":"download_content_uri","affinity":"TEXT"},
+          {"fieldPath":"providerMessageUri","columnName":"provider_message_uri","affinity":"TEXT"},
+          {"fieldPath":"failureCode","columnName":"failure_code","affinity":"INTEGER"},
+          {"fieldPath":"attemptCount","columnName":"attempt_count","affinity":"INTEGER","notNull":true},
+          {"fieldPath":"createdAtEpochMillis","columnName":"created_at_epoch_millis","affinity":"INTEGER","notNull":true},
+          {"fieldPath":"updatedAtEpochMillis","columnName":"updated_at_epoch_millis","affinity":"INTEGER","notNull":true}
+        ],
+        "primaryKey":{"autoGenerate":false,"columnNames":["operation_id"]},
+        "indices":[
+          {"name":"index_inbound_mms_operations_subscription_id_transaction_id_digest","unique":true,"columnNames":["subscription_id","transaction_id_digest"],"orders":[],"createSql":"CREATE UNIQUE INDEX IF NOT EXISTS `index_inbound_mms_operations_subscription_id_transaction_id_digest` ON `${TABLE_NAME}` (`subscription_id`, `transaction_id_digest`)"},
+          {"name":"index_inbound_mms_operations_status_updated_at_epoch_millis","unique":false,"columnNames":["status","updated_at_epoch_millis"],"orders":[],"createSql":"CREATE INDEX IF NOT EXISTS `index_inbound_mms_operations_status_updated_at_epoch_millis` ON `${TABLE_NAME}` (`status`, `updated_at_epoch_millis`)"}
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f1d39839ed557451fb1efed3775832d9')"
+    ]
+  }
+}
