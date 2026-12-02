@@ -9,6 +9,7 @@ This is an isolated, non-release prototype for Issue #56. It does not replace An
 - Android framework runtime: `org.robolectric:android-all:14-robolectric-10818077` (API 34).
 - SHA-256: `6be2218c6a53fe3c57bc22ebdc723edcb7270a8a6f187545708aa5c0ed813977`.
 - Both archives are downloaded over HTTPS and verified before use. The framework runtime is Apache-2.0; the Jazzer project and release are Apache-2.0.
+- Provenance: [Jazzer v0.30.0 release](https://github.com/CodeIntelligenceTesting/jazzer/releases/tag/v0.30.0), [android-all API 34 artifact and license](https://central.sonatype.com/artifact/org.robolectric/android-all/14-robolectric-10818077), [pinned Maven Central SHA-256 sidecar](https://repo.maven.apache.org/maven2/org/robolectric/android-all/14-robolectric-10818077/android-all-14-robolectric-10818077.jar.sha256), and [Robolectric Android/Java compatibility table](https://robolectric.org/compatibility_table/) (API 34 requires Java 17).
 
 The API 34 framework JAR is used only to execute Android framework APIs referenced by the parser on a JVM. It is not a substitute for API 36 instrumentation or API 26–36 device coverage.
 
