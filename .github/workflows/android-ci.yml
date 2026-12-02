@@ -51,7 +51,7 @@ jobs:
           PY
 
       - name: Verify Android project
-        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease :core:domain:test :core:data:assembleDebug :core:data:assembleDebugAndroidTest :core:data:lintDebug
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease :core:domain:test :core:data:assembleDebug :core:data:assembleDebugAndroidTest :core:data:lintDebug :core:mms-pdu:assembleDebug :core:mms-pdu:assembleRelease :core:mms-pdu:assembleDebugAndroidTest :core:mms-pdu:lintDebug :core:mms-pdu:lintRelease
 
       - name: Upload debug APK and verification reports
         if: success()
@@ -66,11 +66,17 @@ jobs:
             core/domain/build/reports/tests/test/**
             core/domain/build/test-results/test/**
             core/data/schemas/**
+            core/mms-pdu/build/reports/lint-results-debug.sarif
+            core/mms-pdu/build/reports/lint-results-debug.html
+            core/mms-pdu/build/reports/lint-results-release.sarif
+            core/mms-pdu/build/reports/lint-results-release.html
+            core/mms-pdu/build/reports/tests/**
+            core/mms-pdu/build/test-results/**
           if-no-files-found: error
           retention-days: 14
 
   pdu-instrumentation:
-    name: Android PDU decoder instrumentation (macOS hardware-accelerated emulator)
+    name: Android PDU decoder and MMS parser instrumentation (macOS hardware-accelerated emulator)
     if: github.event_name == 'pull_request'
     runs-on: macos-15-intel
     timeout-minutes: 45
@@ -103,7 +109,7 @@ jobs:
           print("Gradle Wrapper JAR checksum: OK")
           PY
 
-      - name: Run inbound PDU decoder tests on API 36 emulator
+      - name: Run inbound PDU decoder and MMS parser tests on API 36 emulator
         uses: ReactiveCircus/android-emulator-runner@e89f39f1abbbd05b1113a29cf4db69e7540cae5a
         with:
           api-level: 36
@@ -113,7 +119,7 @@ jobs:
           cores: 4
           disable-animations: true
           emulator-boot-timeout: 900
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.eblueman.smscenter.platform.sms.inbound.AndroidInboundSmsPduDecoderTest
+          script: bash .github/scripts/run-pdu-instrumentation.sh
 
       - name: Upload PDU instrumentation reports
         if: always()
@@ -123,6 +129,9 @@ jobs:
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
+            core/mms-pdu/build/outputs/androidTest-results/connected/**
+            core/mms-pdu/build/reports/androidTests/connected/**
+            artifacts/**
           if-no-files-found: warn
           retention-days: 14
 
@@ -169,7 +178,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-boot-timeout: 600
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest :core:data:connectedDebugAndroidTest
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest :core:data:connectedDebugAndroidTest :core:mms-pdu:connectedDebugAndroidTest
 
       - name: Upload instrumentation reports
         if: always()
@@ -181,5 +190,7 @@ jobs:
             app/build/reports/androidTests/connected/**
             core/data/build/outputs/androidTest-results/connected/**
             core/data/build/reports/androidTests/connected/**
+            core/mms-pdu/build/outputs/androidTest-results/connected/**
+            core/mms-pdu/build/reports/androidTests/connected/**
           if-no-files-found: warn
           retention-days: 14
