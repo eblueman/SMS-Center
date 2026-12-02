@@ -1,0 +1,67 @@
+plugins {
+    java
+}
+
+group = "com.eblueman.smscenter"
+version = "0.1.0-SNAPSHOT"
+
+val androidSdkRoot = System.getenv("ANDROID_HOME")
+    ?: System.getenv("ANDROID_SDK_ROOT")
+    ?: throw GradleException("ANDROID_HOME or ANDROID_SDK_ROOT must point to Android SDK 36")
+
+val androidJar = file("$androidSdkRoot/platforms/android-36/android.jar")
+if (!androidJar.isFile) {
+    throw GradleException("Android API 36 compile SDK not found: $androidJar")
+}
+
+java {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(21))
+    }
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.release.set(17)
+}
+
+sourceSets {
+    main {
+        // Compile the production parser sources directly; never maintain a fuzz-only copy.
+        java.srcDir(file("../../core/mms-pdu/src/main/java"))
+    }
+    test {
+        resources.srcDir(layout.buildDirectory.dir("generated/junit-config"))
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // Compile-only SDK stubs. Runtime Android classes are supplied by Robolectric's
+    // instrumented framework jar inside its sandbox, not by this mockable android.jar.
+    compileOnly(files(androidJar))
+
+    testImplementation(platform("org.junit:junit-bom:5.14.4"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testImplementation("org.robolectric:robolectric:4.19-beta-1")
+    testImplementation("org.robolectric:junit-platform:4.19-beta-1")
+    testImplementation("com.code-intelligence:jazzer-junit:0.30.0")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.14.4")
+}
+
+val fuzzArtifactDir = System.getenv("MMS_FUZZ_ARTIFACT_DIR")
+    ?: layout.buildDirectory.dir("jazzer").get().asFile.absolutePath
+
+tasks.test {
+    useJUnitPlatform()
+    workingDir = projectDir
+    maxHeapSize = "1024m"
+    environment("MMS_FUZZ_ARTIFACT_DIR", fuzzArtifactDir)
+    systemProperty("mms.fuzz.corpus", file("corpus").absolutePath)
+    testLogging {
+        events("passed", "failed", "skipped", "standardOut", "standardError")
+        showStandardStreams = true
+    }
+}

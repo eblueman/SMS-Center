@@ -1,52 +1,69 @@
-# Standalone MMS PDU Jazzer prototype
+# MMS PDU Jazzer prototype
 
-This is an isolated, non-release prototype for Issue #56. It does not replace AndroidJUnit4 instrumentation, the deterministic seeded mutation test, API 26–36 testing, or physical-device validation.
+This is an isolated, non-release prototype for Issue #56. It does not replace AndroidJUnit4 instrumentation, the deterministic seeded mutation test, API 26–36 device testing, or physical-device validation.
 
-## Runtime and supply-chain pins
+## Runtime architecture
 
-- Jazzer standalone: v0.30.0 Linux x86_64 release archive.
-- SHA-256: `6eeaf0026d75599b07527d93b576593ce847cfca8b337a579971a5a9cdf792d0`.
-- Android framework runtime: `org.robolectric:android-all:14-robolectric-10818077` (API 34).
-- SHA-256: `6be2218c6a53fe3c57bc22ebdc723edcb7270a8a6f187545708aa5c0ed813977`.
-- Both archives are downloaded over HTTPS and verified before use. The framework runtime is Apache-2.0; the Jazzer project and release are Apache-2.0.
-- Provenance: [Jazzer v0.30.0 release](https://github.com/CodeIntelligenceTesting/jazzer/releases/tag/v0.30.0), [android-all API 34 artifact and license](https://central.sonatype.com/artifact/org.robolectric/android-all/14-robolectric-10818077), [pinned Maven Central SHA-256 sidecar](https://repo.maven.apache.org/maven2/org/robolectric/android-all/14-robolectric-10818077/android-all-14-robolectric-10818077.jar.sha256), and [Robolectric Android/Java compatibility table](https://robolectric.org/compatibility_table/) (API 34 requires Java 17).
+The first host-JVM prototype used the raw `org.robolectric:android-all` JAR directly. Its first real run failed in `SparseArray.put` with `UnsatisfiedLinkError: dalvik.system.VMRuntime.newUnpaddedArray`. A raw Android framework JAR is not a complete ART runtime on a plain JVM.
 
-The API 34 framework JAR is used only to execute Android framework APIs referenced by the parser on a JVM. It is not a substitute for API 36 instrumentation or API 26–36 device coverage.
+The current prototype uses:
 
-## What the target executes
+- Jazzer JUnit 5 integration: `com.code-intelligence:jazzer-junit:0.30.0`.
+- Robolectric JUnit Platform sandbox: `org.robolectric:junit-platform:4.19-beta-1`.
+- Instrumented Android framework API 36, loaded by Robolectric's sandbox and framework shadows.
+- JDK 21 for the API 36 Robolectric runtime; production parser sources are still compiled with Java 17 bytecode compatibility.
+- The exact production sources under `core/mms-pdu/src/main/java`; no parser copy, custom Android shim, or runtime use of the mockable SDK `android.jar`.
 
-For every non-empty input, the target calls both public entry points on a fresh parser:
+The test performs a framework smoke check against `SparseArray` and `Uri` inside the Robolectric sandbox before fuzzing. This is Android framework bytecode execution under Robolectric, **not ART execution on a device**. The separate API 36 AndroidJUnit4 instrumentation workflow remains the evidence for actual emulator/ART behavior.
+
+Robolectric 4.19-beta-1 has experimental JUnit 5 support. It is intentionally confined to this non-release fuzz prototype; it is not an application runtime dependency and must not become a required release gate until the integration is proven, the dependency/SCA and license review is complete, and a stable compatible Robolectric release is available.
+
+## What the fuzz target executes
+
+For every non-empty input, the Jazzer target invokes both public parser entry points using independent fresh parser instances:
+
 - `MmsPduParser.parseNotificationInd(byte[])`
 - `MmsPduParser.parseRetrieveConf(byte[])`
 
-The target performs a startup smoke test against the actual Android `SparseArray` and `Uri` classes. No Android SDK mockable JAR, custom shim, copied parser implementation, Robolectric test runner, or JUnit migration is used.
+The corpus contains:
+- A valid synthetic Notification-Ind generated from the existing parser fixture shape.
+- Valid synthetic Retrieve-Conf fixtures for multipart/related and multipart/alternative.
+- The checked-in malformed hexadecimal regression seeds under `corpus/`, decoded to raw bytes by a JUnit ArgumentsProvider.
 
-The script compiles the source files under `core/mms-pdu/src/main/java` directly with Java 17 and the pinned Android framework runtime. Jazzer instruments only `com.eblueman.smscenter.mms.pdu.**`, keeping coverage focused on the parser rather than framework internals.
+All generated values are synthetic. Never add real user PDUs, message content, phone numbers, or private carrier samples.
 
 ## Run locally
 
-Requires Linux x86_64, JDK 17, curl, tar, sha256sum, Python 3, and the repository Gradle wrapper.
+Requires JDK 21, Android SDK platform 36, Build Tools 36.0.0, and the repository Gradle wrapper.
 
 ```bash
 ./gradlew --no-daemon :core:mms-pdu:assembleDebug
 MMS_FUZZ_RUNS=10000 bash tools/mms-pdu-fuzz/run-fuzz.sh
 ```
 
-Defaults are deliberately bounded: 10,000 executions, 1 MiB maximum input, 10 seconds per input, and a 2 GiB RSS limit. The longer scheduled budget and API 26–36 matrix are not configured by this prototype.
+Bounded defaults:
+- 10,000 fuzz executions.
+- 1 MiB maximum input.
+- 10 seconds per input.
+- 2 GiB libFuzzer RSS limit.
+- 1 GiB JVM heap.
+- 10-minute maximum fuzz duration.
+- 30-minute GitHub Actions job timeout.
 
-Synthetic hexadecimal seeds are decoded into `artifacts/mms-pdu-fuzz/corpus`; Jazzer-mutated corpus entries, crash artifacts and the coverage report remain under that same uploadable artifact directory. Never add real user PDUs, message content, phone numbers, or private carrier samples.
+The script fails unless Jazzer produces a coverage report containing non-zero branch and line coverage for both `MmsPduParser.java` and `PduParser.java`. It uploads `coverage.txt`, the JaCoCo coverage dump, the generated/mutated corpus, crash artifacts, and JUnit reports under `artifacts/mms-pdu-fuzz` and `tools/mms-pdu-fuzz/build`.
 
 ## Prototype acceptance gates
 
-- Confirm CI can download and checksum both pinned artifacts.
-- Confirm the Android framework smoke test passes on the JVM.
-- Confirm Jazzer instruments actual `PduParser` classes and reports non-zero parser coverage.
-- Inspect run statistics, corpus growth, memory/time behavior and crash artifact handling.
-- Convert every finding into a minimized deterministic regression fixture.
+- Confirm the Robolectric API 36 framework smoke test passes.
+- Confirm Jazzer instruments the actual parser source and completes the requested execution count.
+- Confirm non-zero branch and line coverage for both parser entry-point implementation files.
+- Inspect run statistics, corpus growth, memory/time behavior, and crash artifact handling.
+- Ensure valid Notification-Ind and Retrieve-Conf seeds are retained and every finding is minimized into a deterministic regression fixture.
+- Keep AndroidJUnit4 API 26–36 and physical-device validation separate; Robolectric is not a substitute for ART/device testing.
 - Complete dependency/SCA and license review before making this a required CI gate.
 
 Until those checks pass, this is a prototype workflow, not an accepted security control. Keep Issue #56 Planned and preserve the existing deterministic mutation instrumentation test.
 
 ## GitHub Actions registration
 
-The prototype workflow is registered on `main` by PR #59. The branch-scoped `push` trigger runs only for `security/mms-pdu-jazzer-prototype` and only when parser, fuzz harness, or workflow files change. This registration is separate from the required Android CI workflow. A documentation commit in this directory is used to request the first post-registration push run; it does not change parser behavior.
+The prototype workflow is registered on `main` by PR #59. The branch-scoped `push` trigger runs only for `security/mms-pdu-jazzer-prototype` and only when parser, fuzz harness, or workflow files change. This registration remains separate from the required Android CI workflow.
