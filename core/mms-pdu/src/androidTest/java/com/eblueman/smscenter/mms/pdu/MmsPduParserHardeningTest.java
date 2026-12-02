@@ -34,6 +34,7 @@ import com.eblueman.smscenter.mms.ContentType;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -195,18 +196,10 @@ public class MmsPduParserHardeningTest {
 
     @Test
     public void rejectsInvalidContentTypeIndexWithoutArrayBoundsFailure() {
-        byte[] pduData = new byte[] {
-                (byte) 0x8C, (byte) 0x80,
-                (byte) 0x98, (byte) '1', (byte) '2', (byte) '3', (byte) 0x00,
-                (byte) 0x8D, (byte) 0x90,
-                (byte) 0x89, (byte) 0x01, (byte) 0x81,
-                (byte) 0x84, (byte) 0xD3
-        };
-        try {
-            new PduParser(pduData, false).parse();
-        } catch (ArrayIndexOutOfBoundsException error) {
-            fail("Malformed content type must not escape as ArrayIndexOutOfBoundsException");
-        }
+        byte[] invalidWellKnownType = new byte[] {(byte) 0xFF};
+        assertNull(PduParser.parseContentType(
+                new ByteArrayInputStream(invalidWellKnownType),
+                new android.util.SparseArray<>()));
     }
 
     @Test
@@ -311,6 +304,64 @@ public class MmsPduParserHardeningTest {
         assertNull(PduParser.parseContentType(
                 new java.io.ByteArrayInputStream(malformed),
                 new android.util.SparseArray<>()));
+    }
+
+    @Test
+    public void rejectsUintvarLongerThanFiveOctets() {
+        byte[] overlong = new byte[] {
+                (byte) 0x80, (byte) 0x80, (byte) 0x80,
+                (byte) 0x80, (byte) 0x80, (byte) 0x00
+        };
+        assertEquals(-1, PduParser.parseUnsignedInt(new ByteArrayInputStream(overlong)));
+    }
+
+    @Test
+    public void enforcesUintvarProductSizeBoundary() {
+        byte[] atLimit = new byte[] {
+                (byte) 0x84, (byte) 0x80, (byte) 0x80, (byte) 0x00
+        };
+        byte[] aboveLimit = new byte[] {
+                (byte) 0x84, (byte) 0x80, (byte) 0x80, (byte) 0x01
+        };
+        assertEquals(MmsPduParser.MAX_PDU_BYTES,
+                PduParser.parseUnsignedInt(new ByteArrayInputStream(atLimit)));
+        assertEquals(-1,
+                PduParser.parseUnsignedInt(new ByteArrayInputStream(aboveLimit)));
+    }
+
+    @Test
+    public void acceptsLongIntegerMaximumAndRejectsOverflow() {
+        byte[] maximum = new byte[] {
+                (byte) 0x08, (byte) 0x7F, (byte) 0xFF, (byte) 0xFF,
+                (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF
+        };
+        assertEquals(Long.MAX_VALUE,
+                PduParser.parseLongInteger(new ByteArrayInputStream(maximum)));
+
+        byte[] overflow = new byte[] {
+                (byte) 0x08, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF,
+                (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF
+        };
+        try {
+            PduParser.parseLongInteger(new ByteArrayInputStream(overflow));
+            fail("Eight-octet unsigned value above Long.MAX_VALUE must be rejected");
+        } catch (IllegalArgumentException expected) {
+            // Expected: parser rejects signed-long overflow.
+        }
+    }
+
+    @Test
+    public void rejectsTruncatedCharsetParameter() {
+        byte[] truncated = new byte[] {(byte) PduPart.P_CHARSET, (byte) 'x'};
+        try {
+            PduParser.parseContentTypeParams(
+                    new ByteArrayInputStream(truncated),
+                    new android.util.SparseArray<>(),
+                    truncated.length);
+            fail("Truncated charset text-string must be rejected");
+        } catch (IllegalArgumentException expected) {
+            // Expected: WAP text-string has no terminating NUL.
+        }
     }
 
     @Test
