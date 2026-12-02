@@ -156,12 +156,19 @@ public class MmsPduParserHardeningTest {
         assertNotNull(encoded);
         encoded = toWireValidNotificationPdu(encoded);
 
+        long parseStartedAtSeconds = System.currentTimeMillis() / 1000;
         NotificationInd parsed = new MmsPduParser().parseNotificationInd(encoded);
+        long parseFinishedAtSeconds = System.currentTimeMillis() / 1000;
         assertNotNull(parsed);
         assertArrayEquals(input.getTransactionId(), parsed.getTransactionId());
         assertArrayEquals(input.getContentLocation(), parsed.getContentLocation());
         assertEquals(input.getMessageSize(), parsed.getMessageSize());
-        assertEquals(input.getExpiry(), parsed.getExpiry());
+        // EXPIRY is encoded as a relative Delta-seconds value. The parser
+        // normalizes VALUE_RELATIVE_TOKEN to an absolute Unix timestamp.
+        assertTrue("Relative expiry must be converted to an absolute timestamp",
+                parsed.getExpiry() >= parseStartedAtSeconds + input.getExpiry());
+        assertTrue("Expiry must remain within the encoded relative interval",
+                parsed.getExpiry() <= parseFinishedAtSeconds + input.getExpiry());
     }
 
     @Test
