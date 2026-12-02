@@ -928,11 +928,12 @@ public class PduParser {
             /* parse part's content-type */
             SparseArray<Object> map = new SparseArray<Object>();
             byte[] contentType = parseContentType(pduDataStream, map);
-            if (null != contentType) {
-                part.setContentType(contentType);
-            } else {
-                part.setContentType((PduContentTypes.contentTypes[0]).getBytes()); //"*/*"
+            if (contentType == null || contentType.length == 0) {
+                // Invalid content-type boundaries must reject the entire part.
+                // Falling back to */* can continue parsing from a misaligned stream.
+                return null;
             }
+            part.setContentType(contentType);
 
             /* get name parameter */
             byte[] name = (byte[]) map.get(PduPart.P_NAME);
@@ -1621,12 +1622,13 @@ public class PduParser {
                 if (index < PduContentTypes.contentTypes.length) { //well-known type
                     contentType = (PduContentTypes.contentTypes[index]).getBytes();
                 } else {
-                    pduDataStream.reset();
-                    contentType = parseWapString(pduDataStream, TYPE_TEXT_STRING);
+                    // A high-bit first octet is a well-known media type token.
+                    // It cannot be reinterpreted as extension text when unknown.
+                    return null;
                 }
             } else {
                 MmsPduLog.error(LOG_TAG, "Corrupt content-type");
-                return (PduContentTypes.contentTypes[0]).getBytes(); //"*/*"
+                return null;
             }
 
             int endPos = pduDataStream.available();
@@ -1644,13 +1646,16 @@ public class PduParser {
 
             if (parameterLen < 0) {
                 MmsPduLog.error(LOG_TAG, "Corrupt MMS message");
-                return (PduContentTypes.contentTypes[0]).getBytes(); //"*/*"
+                return null;
             }
         } else if (cur <= TEXT_MAX) {
             contentType = parseWapString(pduDataStream, TYPE_TEXT_STRING);
         } else {
-            contentType =
-                    (PduContentTypes.contentTypes[parseShortInteger(pduDataStream)]).getBytes();
+            int index = parseShortInteger(pduDataStream);
+            if (index < 0 || index >= PduContentTypes.contentTypes.length) {
+                return null;
+            }
+            contentType = PduContentTypes.contentTypes[index].getBytes();
         }
 
         return contentType;
