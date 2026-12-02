@@ -24,7 +24,7 @@ The script compiles the source files under `core/mms-pdu/src/main/java` directly
 
 ## Run locally
 
-Requires Linux x86_64, JDK 17, curl, tar, sha256sum, xxd, and the repository Gradle wrapper.
+Requires Linux x86_64, JDK 17, curl, tar, sha256sum, Python 3, and the repository Gradle wrapper.
 
 ```bash
 ./gradlew --no-daemon :core:mms-pdu:assembleDebug
