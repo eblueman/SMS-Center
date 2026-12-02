@@ -95,11 +95,66 @@ public class MmsPduParserHardeningTest {
         return request;
     }
 
+    /**
+     * PduComposer currently serializes MESSAGE_SIZE through its EXPIRY value-length
+     * path. MESSAGE_SIZE is a Long-Integer on the wire, so normalize that one
+     * composer-only field in this parser fixture rather than weakening the
+     * parser assertion or testing a non-conforming PDU.
+     */
+    private static byte[] toWireValidNotificationPdu(byte[] composerPdu) {
+        byte[] composerEncoding = new byte[] {
+                (byte) PduHeaders.MESSAGE_SIZE,
+                (byte) 0x04,
+                (byte) PduHeaders.VALUE_RELATIVE_TOKEN,
+                (byte) 0x02,
+                (byte) 0x10,
+                (byte) 0x00
+        };
+        byte[] wireEncoding = new byte[] {
+                (byte) PduHeaders.MESSAGE_SIZE,
+                (byte) 0x02,
+                (byte) 0x10,
+                (byte) 0x00
+        };
+        int offset = -1;
+        for (int i = 0; i <= composerPdu.length - composerEncoding.length; i++) {
+            boolean matches = true;
+            for (int j = 0; j < composerEncoding.length; j++) {
+                if (composerPdu[i + j] != composerEncoding[j]) {
+                    matches = false;
+                    break;
+                }
+            }
+            if (matches) {
+                if (offset >= 0) {
+                    throw new IllegalArgumentException("Ambiguous MESSAGE_SIZE in test fixture");
+                }
+                offset = i;
+            }
+        }
+        if (offset < 0) {
+            throw new IllegalArgumentException("Composer MESSAGE_SIZE encoding not found");
+        }
+
+        byte[] normalized = new byte[composerPdu.length
+                - composerEncoding.length + wireEncoding.length];
+        System.arraycopy(composerPdu, 0, normalized, 0, offset);
+        System.arraycopy(wireEncoding, 0, normalized, offset, wireEncoding.length);
+        System.arraycopy(
+                composerPdu,
+                offset + composerEncoding.length,
+                normalized,
+                offset + wireEncoding.length,
+                composerPdu.length - offset - composerEncoding.length);
+        return normalized;
+    }
+
     @Test
     public void parsesValidNotificationInd() throws Exception {
         NotificationInd input = createNotification();
         byte[] encoded = new PduComposer(targetContext(), input).make();
         assertNotNull(encoded);
+        encoded = toWireValidNotificationPdu(encoded);
 
         NotificationInd parsed = new MmsPduParser().parseNotificationInd(encoded);
         assertNotNull(parsed);
