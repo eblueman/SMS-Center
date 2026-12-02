@@ -55,6 +55,8 @@ CI also runs the app inbound-SMS decoder instrumentation suite. The workflow val
 
 ## Provenance and status
 
+- Full Apache License 2.0 text for redistribution: [LICENSE-2.0.txt](LICENSE-2.0.txt)
+- Source notices, adapted-file modification notices and framework test-fixture attribution: [NOTICE.md](NOTICE.md)
 - Exact upstream commit, directory tree IDs and per-file blob IDs: [UPSTREAM-SOURCES.md](UPSTREAM-SOURCES.md)
 - Apache-2.0 notices: [NOTICE.md](NOTICE.md)
 - Architecture and integration gates: [ADR-0014](../../docs/ADR-0014-INBOUND-MMS-WAP-PUSH-ARCHITECTURE-FA.md)
