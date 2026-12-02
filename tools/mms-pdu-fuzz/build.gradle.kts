@@ -44,6 +44,7 @@ dependencies {
     // Compile-only SDK stubs. Runtime Android classes are supplied by Robolectric's
     // instrumented framework jar inside its sandbox, not by this mockable android.jar.
     compileOnly(files(androidJar))
+    testCompileOnly(files(androidJar))
 
     testImplementation(platform("org.junit:junit-bom:5.14.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
