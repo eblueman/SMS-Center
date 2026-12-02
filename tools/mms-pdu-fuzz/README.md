@@ -74,3 +74,5 @@ The prototype workflow is registered on `main` by PR #59. The branch-scoped `pus
 The executable fuzz test is `MmsPduFuzzTest`; malformed hexadecimal seeds are supplied by `HexCorpusArgumentsProvider`, while valid synthetic seeds are generated in the Robolectric test lifecycle and placed in the writable libFuzzer corpus directory.
 
 The standalone harness resolves AndroidX test dependencies through Google's Maven repository. Coverage instrumentation excludes `MmsPduFuzzTest` and `HexCorpusArgumentsProvider`, so the required coverage counters describe production parser classes rather than harness plumbing.
+
+The parent test-worker dependency is pinned to `org.robolectric:android-all:16-robolectric-13921718-2` (API 36). It exists for JUnit annotation discovery only; parser execution and coverage instrumentation remain inside Robolectric's API 36 sandbox.
