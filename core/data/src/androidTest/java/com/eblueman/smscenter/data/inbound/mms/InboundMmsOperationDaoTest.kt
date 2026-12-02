@@ -9,7 +9,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,10 +54,10 @@ class InboundMmsOperationDaoTest {
 
     @Test
     fun uniqueSubscriptionAndTransactionDigestRejectsDuplicateOperation() {
-        dao.insert(operation(operationId = "op-1"))
+        dao.insert(operation(operationId = "op-1", transactionId = "same-transaction"))
 
         assertThrows(SQLiteConstraintException::class.java) {
-            dao.insert(operation(operationId = "op-2"))
+            dao.insert(operation(operationId = "op-2", transactionId = "same-transaction"))
         }
     }
 
@@ -168,6 +167,7 @@ class InboundMmsOperationDaoTest {
 
     private fun operation(
         operationId: String = "op-1",
+        transactionId: String = operationId,
         status: InboundMmsOperationStatus = InboundMmsOperationStatus.RECEIVED,
         updatedAt: Long = 1_000L
     ) = InboundMmsOperationEntity(
@@ -176,7 +176,7 @@ class InboundMmsOperationDaoTest {
         transactionIdDigest =
             InboundMmsOperationIdentity.transactionIdDigest(
                 3,
-                "transaction-1",
+                transactionId,
                 SecretKeySpec(ByteArray(32) { it.toByte() }, "HmacSHA256")
             ),
         status = status.persistedValue,
