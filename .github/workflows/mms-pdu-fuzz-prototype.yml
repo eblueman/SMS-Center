@@ -1,0 +1,72 @@
+name: MMS PDU Jazzer prototype
+
+on:
+  push:
+    branches:
+      - "security/mms-pdu-jazzer-prototype"
+    paths:
+      - "core/mms-pdu/src/main/java/**"
+      - "tools/mms-pdu-fuzz/**"
+      - ".github/workflows/mms-pdu-fuzz-prototype.yml"
+  pull_request:
+    paths:
+      - "core/mms-pdu/src/main/java/**"
+      - "tools/mms-pdu-fuzz/**"
+      - ".github/workflows/mms-pdu-fuzz-prototype.yml"
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "Bounded libFuzzer run count"
+        required: false
+        default: "10000"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mms-pdu-jazzer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  robolectric-jazzer:
+    name: Jazzer on instrumented Android API 36 framework (Robolectric sandbox)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Assemble production parser module
+        run: ./gradlew --no-daemon :core:mms-pdu:assembleDebug
+
+      - name: Run bounded Jazzer fuzz test in Robolectric sandbox
+        env:
+          MMS_FUZZ_RUNS: ${{ github.event.inputs.runs || '10000' }}
+          MMS_FUZZ_ARTIFACT_DIR: ${{ github.workspace }}/artifacts/mms-pdu-fuzz
+        run: bash tools/mms-pdu-fuzz/run-fuzz.sh
+
+      - name: Upload fuzz corpus, coverage, crash and JUnit reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mms-pdu-jazzer-prototype-${{ github.sha }}
+          path: |
+            artifacts/mms-pdu-fuzz/**
+            tools/mms-pdu-fuzz/build/reports/tests/test/**
+            tools/mms-pdu-fuzz/build/test-results/test/**
+          if-no-files-found: warn
+          retention-days: 14
