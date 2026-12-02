@@ -2,6 +2,7 @@
  * Copyright (C) 2007-2008 Esmertec AG.
  * Copyright (C) 2007-2008 The Android Open Source Project
  *
+ * Modified by SMS-Center project; see core/mms-pdu/UPSTREAM-SOURCES.md for source pin and adaptation details.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at

@@ -6,7 +6,7 @@ Upstream source tree:
 - Repository: https://android.googlesource.com/platform/packages/apps/Messaging
 - Directory: `src/com/android/messaging/mmslib/pdu/`
 - Gitiles tree SHA observed during audit: `baa1ebce7c84fb8aa475478d0c66633dfe86b6d5`
-- Source files are distributed under Apache License 2.0. Original copyright and license headers are preserved in each imported source file.
+- Source files are distributed under Apache License 2.0. The complete license text is included as `LICENSE-2.0.txt`. Original copyright notices are preserved, and every adapted source file carries an explicit modification notice pointing to `UPSTREAM-SOURCES.md`.
 
 The source is renamed into the application namespace and is not a call to Android hidden APIs. Imported code is not approved for production use until Issue #48 acceptance criteria pass, including immutable source pinning, security hardening, fuzzing, and provider/device tests.
 
