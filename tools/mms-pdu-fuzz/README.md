@@ -47,5 +47,6 @@ Synthetic hexadecimal seeds are decoded into `artifacts/mms-pdu-fuzz/corpus`; Ja
 
 Until those checks pass, this is a prototype workflow, not an accepted security control. Keep Issue #56 Planned and preserve the existing deterministic mutation instrumentation test.
 
+## GitHub Actions registration
 
-The prototype workflow is registered on the parser integration branch so pull requests targeting that branch can execute it; this workflow remains separate from the required Android CI workflow.
+The prototype workflow is registered on `main` by PR #59. The branch-scoped `push` trigger runs only for `security/mms-pdu-jazzer-prototype` and only when parser, fuzz harness, or workflow files change. This registration is separate from the required Android CI workflow. A documentation commit in this directory is used to request the first post-registration push run; it does not change parser behavior.
