@@ -40,9 +40,10 @@ The spike must compare feasibility, coverage fidelity, maintenance burden, runti
 
 A source inspection of the production parser tree on `security/harden-mms-pdu-parser` confirms that the Android framework boundary is narrower than the full module:
 
-- `PduParser.java` imports and instantiates `android.util.SparseArray` in its header/value parsing paths (including the maps passed to value parsers).
+- `PduParser.java` imports and instantiates `android.util.SparseArray` in its content-type parameter parsing paths.
 - `PduHeaders.java` stores its header map as `SparseArray<Object>`.
 - `PduPart.java` uses `SparseArray<Object>` for part headers and exposes `android.net.Uri` in its data-URI field and public getter/setter.
+- **`CharacterSets.java` also uses `SparseArray<String>`** for its static MIB-enum-to-MIME-name lookup table. This class is reached during charset interpretation, so it is part of the actual parser dependency closure and must be included in any collection-boundary refactor.
 - `PduBody.java` uses `java.util.Vector` and has no direct Android framework import.
 - `MmsPduLog.java` has no Android import in the inspected source.
 - `MmsPduParser.java` itself has no Android import; it delegates to `PduParser`.
@@ -55,11 +56,12 @@ The call graph for the two fuzz entry points is:
 
 `MmsPduParser.parseNotificationInd/parseRetrieveConf` → `PduParser.parse` → `PduHeaders`, and for multipart content `PduPart` + `PduBody` → `RetrieveConf`.
 
-The framework collection usage on this reachable path is limited to integer-keyed get/put operations:
+The framework collection usage on the inspected parser dependency path includes four production classes:
 
 - `PduParser.java`: two local `SparseArray<Object>` instances are used for content-type parameter maps. The observed operations are `put(key, value)` and `get(key)`; no iteration or index-based ordering API is used.
 - `PduHeaders.java`: the header map uses construction, `put(key, value)`, `get(key)`, and `get(key, null)`. No `keyAt`, `valueAt`, `indexOfKey`, or iteration use was found in this class.
 - `PduPart.java`: the part-header map uses construction, `put(key, value)`, and `get(key)`. No ordered/indexed traversal was found in this class.
+- `CharacterSets.java`: the static MIB-enum lookup map uses construction, `put(key, value)`, and `get(key)`. It is exercised by charset parsing and must not be omitted from the dependency inventory.
 - `PduBody.java` uses `Vector<PduPart>`; this is standard Java and is not an Android runtime dependency.
 
 The URI boundary is distinct from parsing:
@@ -67,7 +69,8 @@ The URI boundary is distinct from parsing:
 - `PduPart` stores `android.net.Uri` and exposes `getDataUri()/setDataUri(Uri)`.
 - The parser's part construction populates byte-array data and header values; the inspected parser path does not call either URI accessor.
 - `PduComposer.java` calls `part.getDataUri()` at line 1059 to open outgoing part data through `ContentResolver`. Therefore the URI API cannot simply be deleted or changed without updating the composer contract and its tests. The Android app's inbound SMS decoder uses the public Telephony SMS API and does not invoke this MMS parser path.
-- No production parser change has been made. A complete repository-wide call-site audit remains a required check before changing the URI API; this trace is evidence for the inspected parser/model/composer files, not a claim that the API is unused elsewhere.
+- A source-tree audit of the repository's Java/Kotlin production and test files found `PduComposer.java` as the only call site of `PduPart.getDataUri()` (line 1059). No call site of `setDataUri()` was found; only its declaration was found in `PduPart`. No app-layer or test-layer use of either accessor was found in the inspected source tree. This is a repository snapshot audit, not a guarantee about external consumers of this public module API.
+- No production parser change has been made. The URI API is part of the module's public source contract and must be handled deliberately even though no in-repository setter caller was found.
 
 ## Updated architecture assessment
 
@@ -75,7 +78,7 @@ The PR #58 prototype README records an earlier plain-host-JVM attempt using raw 
 
 A narrowly scoped production refactor may make a genuine host-JVM harness possible:
 
-1. Replace only the parser-reachable integer-keyed `SparseArray` usages with a standard Java map abstraction, after confirming all relevant call sites and proving equivalent get/put/default-value semantics. No code may depend on SparseArray's sorted index access.
+1. Replace all parser-reachable integer-keyed `SparseArray` usages in `PduParser`, `PduHeaders`, `PduPart`, and `CharacterSets` with a standard Java map abstraction, after proving equivalent get/put/default-value semantics, integer-key behavior, and null/default handling. No code may depend on SparseArray's sorted index access.
 2. Keep the outgoing MMS composer functional. If the URI type must leave the parser model, introduce an explicit Android-side adapter at the composer boundary and preserve the existing application behavior; do not introduce a fake `android.net.Uri` or custom framework shim.
 3. Build the fuzz target from the actual production parser and its dependency closure, excluding unrelated Android composer/runtime code only where the module boundary proves it is not part of parsing. Use checked-in synthetic valid PDU seeds rather than requiring Android `Context`/composer initialization in the host harness.
 4. Demonstrate that the resulting harness loads and executes the production parser on a plain JVM before adding Jazzer. Then prove non-zero line and branch coverage on the real parser classes and retain Android instrumentation tests for Android-runtime compatibility.
@@ -112,7 +115,7 @@ This refactor is not approved yet. It changes production model implementation an
 | Record Robolectric/Jazzer failure from actual artifact | Implemented | Run `46975617496`, artifact `15657297867` |
 | Preserve existing Android CI and parser tests | In Progress | Confirm latest relevant run and instrumentation results |
 | ART/Jazzer launcher feasibility spike | Planned | Minimal target executes on API 36 ART and reports production coverage |
-| Host-JVM dependency boundary analysis | In Progress | Parser/model/composer dependency trace recorded; full call-site audit and compile/run proof still outstanding |
+| Host-JVM dependency boundary analysis | In Progress | Parser/model/composer trace and repository Java/Kotlin URI call-site audit recorded; plain-JVM compile/run proof still outstanding |
 | Compare options and finalize ADR | Planned | Evidence-based decision and reviewed ADR update |
 | Implement chosen harness | Blocked | Architecture decision accepted |
 | Close Issue #56 | Blocked | All acceptance criteria pass |
