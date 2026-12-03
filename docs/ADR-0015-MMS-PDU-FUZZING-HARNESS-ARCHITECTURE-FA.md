@@ -22,7 +22,8 @@ The AndroidX AAR extraction changes addressed dependency resolution but did not 
 |---|---|---|
 | Jazzer JUnit 5 inside Robolectric | Actual CI run fails at class-loader boundary; no valid coverage | Reject this integration for the next iteration |
 | Jazzer on Android ART / emulator | Upstream Jazzer and rules_fuzzing documentation demonstrate Java fuzz targets, but the reviewed material does not establish a supported Android ART launcher | Unproven; permit only a bounded feasibility spike |
-| Host-JVM Jazzer against a platform-independent parser core | Avoids Robolectric sandbox if production parsing code and its model dependencies can run on a normal JVM without Android framework runtime classes | Candidate; requires source/dependency analysis and no copied parser |
+| Plain host-JVM Jazzer with raw `android-all` | PR #58 prototype README records a prior raw-JVM attempt failing in `SparseArray.put` with `UnsatisfiedLinkError: dalvik.system.VMRuntime.newUnpaddedArray`; raw framework JAR is not a complete ART runtime | Reject as-is; do not retry by merely adding `android-all` to the host classpath |
+| Host-JVM Jazzer against an isolated production parser core | The parser's actual reachable Android dependencies are now narrowed to `SparseArray` collection operations plus `PduPart`'s `Uri` model/API boundary; the outgoing composer also consumes that URI | Candidate only after a behavior-preserving production boundary refactor and plain-JVM proof; no copied parser or Android shims |
 | Android instrumentation with deterministic mutation | Existing Android instrumentation/mutation tests remain useful and execute in Android runtime, but deterministic mutation is not coverage-guided fuzzing | Preserve as regression evidence; does not close Issue #56 |
 | Reimplement parser as native C/C++ for libFuzzer | Would fuzz a second implementation rather than the production Java parser | Reject; unacceptable semantic drift and duplicate parser maintenance |
 
@@ -48,7 +49,40 @@ A source inspection of the production parser tree on `security/harden-mms-pdu-pa
 
 This makes `SparseArray` the first concrete host-runtime blocker to investigate, while `Uri` is a model/API compatibility boundary that must be traced through all module and app call sites before any change. Do not assume that `Uri` is unreachable merely because the fuzz target does not explicitly call its accessors; class verification and public model compatibility must be tested.
 
-The next source-analysis task is to trace every `PduPart.getDataUri()/setDataUri()` call site and every `SparseArray` operation, then compare a platform-independent representation against the existing API contract. A collection replacement or URI representation change is a production API/behavior change and requires focused contract tests plus existing parser/instrumentation regression tests. No such refactor has been made in this spike.
+## Follow-up source trace (2026-12-03)
+
+The call graph for the two fuzz entry points is:
+
+`MmsPduParser.parseNotificationInd/parseRetrieveConf` → `PduParser.parse` → `PduHeaders`, and for multipart content `PduPart` + `PduBody` → `RetrieveConf`.
+
+The framework collection usage on this reachable path is limited to integer-keyed get/put operations:
+
+- `PduParser.java`: two local `SparseArray<Object>` instances are used for content-type parameter maps. The observed operations are `put(key, value)` and `get(key)`; no iteration or index-based ordering API is used.
+- `PduHeaders.java`: the header map uses construction, `put(key, value)`, `get(key)`, and `get(key, null)`. No `keyAt`, `valueAt`, `indexOfKey`, or iteration use was found in this class.
+- `PduPart.java`: the part-header map uses construction, `put(key, value)`, and `get(key)`. No ordered/indexed traversal was found in this class.
+- `PduBody.java` uses `Vector<PduPart>`; this is standard Java and is not an Android runtime dependency.
+
+The URI boundary is distinct from parsing:
+
+- `PduPart` stores `android.net.Uri` and exposes `getDataUri()/setDataUri(Uri)`.
+- The parser's part construction populates byte-array data and header values; the inspected parser path does not call either URI accessor.
+- `PduComposer.java` calls `part.getDataUri()` at line 1059 to open outgoing part data through `ContentResolver`. Therefore the URI API cannot simply be deleted or changed without updating the composer contract and its tests. The Android app's inbound SMS decoder uses the public Telephony SMS API and does not invoke this MMS parser path.
+- No production parser change has been made. A complete repository-wide call-site audit remains a required check before changing the URI API; this trace is evidence for the inspected parser/model/composer files, not a claim that the API is unused elsewhere.
+
+## Updated architecture assessment
+
+The PR #58 prototype README records an earlier plain-host-JVM attempt using raw `android-all` that failed in `SparseArray.put` with `UnsatisfiedLinkError: dalvik.system.VMRuntime.newUnpaddedArray`. This is direct evidence that putting the raw framework JAR on a host JVM classpath is not a viable replacement for ART or Robolectric. The Robolectric sandbox attempt separately failed at the Jazzer class-loader boundary, so neither of those existing configurations is accepted.
+
+A narrowly scoped production refactor may make a genuine host-JVM harness possible:
+
+1. Replace only the parser-reachable integer-keyed `SparseArray` usages with a standard Java map abstraction, after confirming all relevant call sites and proving equivalent get/put/default-value semantics. No code may depend on SparseArray's sorted index access.
+2. Keep the outgoing MMS composer functional. If the URI type must leave the parser model, introduce an explicit Android-side adapter at the composer boundary and preserve the existing application behavior; do not introduce a fake `android.net.Uri` or custom framework shim.
+3. Build the fuzz target from the actual production parser and its dependency closure, excluding unrelated Android composer/runtime code only where the module boundary proves it is not part of parsing. Use checked-in synthetic valid PDU seeds rather than requiring Android `Context`/composer initialization in the host harness.
+4. Demonstrate that the resulting harness loads and executes the production parser on a plain JVM before adding Jazzer. Then prove non-zero line and branch coverage on the real parser classes and retain Android instrumentation tests for Android-runtime compatibility.
+
+This refactor is not approved yet. It changes production model implementation and potentially a public API, so it requires a dedicated PR, contract tests for header/part storage and URI-backed outgoing parts, parser regression tests, API 26–36 instrumentation, and a reviewed migration/compatibility assessment. The fuzz harness remains blocked until this evidence exists.
+
+
 
 ## Required invariants
 
