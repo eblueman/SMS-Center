@@ -76,14 +76,15 @@ The URI boundary is distinct from parsing:
 
 The PR #58 prototype README records an earlier plain-host-JVM attempt using raw `android-all` that failed in `SparseArray.put` with `UnsatisfiedLinkError: dalvik.system.VMRuntime.newUnpaddedArray`. This is direct evidence that putting the raw framework JAR on a host JVM classpath is not a viable replacement for ART or Robolectric. The Robolectric sandbox attempt separately failed at the Jazzer class-loader boundary, so neither of those existing configurations is accepted.
 
-A narrowly scoped production refactor may make a genuine host-JVM harness possible:
+A narrowly scoped production refactor may make a genuine host-JVM harness possible. Use the least invasive sequence and do not change the URI API speculatively:
 
-1. Replace all parser-reachable integer-keyed `SparseArray` usages in `PduParser`, `PduHeaders`, `PduPart`, and `CharacterSets` with a standard Java map abstraction, after proving equivalent get/put/default-value semantics, integer-key behavior, and null/default handling. No code may depend on SparseArray's sorted index access.
-2. Keep the outgoing MMS composer functional. If the URI type must leave the parser model, introduce an explicit Android-side adapter at the composer boundary and preserve the existing application behavior; do not introduce a fake `android.net.Uri` or custom framework shim.
-3. Build the fuzz target from the actual production parser and its dependency closure, excluding unrelated Android composer/runtime code only where the module boundary proves it is not part of parsing. Use checked-in synthetic valid PDU seeds rather than requiring Android `Context`/composer initialization in the host harness.
-4. Demonstrate that the resulting harness loads and executes the production parser on a plain JVM before adding Jazzer. Then prove non-zero line and branch coverage on the real parser classes and retain Android instrumentation tests for Android-runtime compatibility.
+1. Replace all parser-reachable integer-keyed `SparseArray` usages in `PduParser`, `PduHeaders`, `PduPart`, and `CharacterSets` with standard Java map behavior, after proving equivalent key lookup, missing-key/default-value, and null handling. No code may depend on SparseArray's sorted index access.
+2. First compile the actual parser dependency closure with the Android SDK `android.jar` as compile-only, but omit Android-only composer/runtime sources from the host-JVM source set. Keep the public `PduPart.getDataUri()/setDataUri(Uri)` signatures unchanged in this first experiment and prove whether JVM class loading and both parser entry points work without Android classes at runtime. This is a feasibility test, not an assumption that lazy class resolution will succeed.
+3. If the Uri type prevents class loading, stop and design an explicit Android-side data-URI adapter/composer boundary as a separately reviewed compatibility change. Do not introduce fake `android.net.Uri`, custom framework shims, or silently remove public methods.
+4. Build the fuzz target from the actual production parser and its dependency closure, with checked-in synthetic valid PDU seeds. Do not require Android `Context`/composer initialization in the host harness.
+5. Demonstrate that the resulting harness loads and executes both production parser entry points on a plain JVM before adding Jazzer. Then prove non-zero line and branch coverage on the real parser classes and retain Android instrumentation tests for Android-runtime compatibility.
 
-This refactor is not approved yet. It changes production model implementation and potentially a public API, so it requires a dedicated PR, contract tests for header/part storage and URI-backed outgoing parts, parser regression tests, API 26–36 instrumentation, and a reviewed migration/compatibility assessment. The fuzz harness remains blocked until this evidence exists.
+This refactor is not approved yet. It changes production model implementation and may affect the public API, so it requires a dedicated PR, contract tests for header/part storage, charset lookup and URI-backed outgoing parts, parser regression tests, API 26–36 instrumentation, and a reviewed compatibility assessment. The fuzz harness remains blocked until this evidence exists.
 
 
 
