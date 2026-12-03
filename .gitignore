@@ -1,0 +1,22 @@
+# Local Android SDK path
+local.properties
+
+# Gradle
+.gradle/
+**/build/
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+.DS_Store
+
+# Signing material and local secrets
+*.jks
+*.keystore
+keystore.properties
+secrets.properties
+
+# Test and profiling output
+captures/
+.externalNativeBuild/
+.cxx/
