@@ -2,7 +2,7 @@
 
 - Status: Proposed — implementation blocked pending architecture spike evidence
 - Date: 2026-12-03
-- Related: Issue #56, PR #58, PR #59, ADR-0014
+- Related: Issue #56, Issue #60, PR #58, PR #59, ADR-0014
 - Branch: `security/mms-pdu-fuzz-architecture-spike`
 - Scope: coverage-guided fuzzing of the production `:core:mms-pdu` parser. This ADR does not change parser behavior, AndroidJUnit4 instrumentation, application integration, or release gates.
 
@@ -115,8 +115,9 @@ This refactor is not approved yet. It changes production model implementation an
 | Record Robolectric/Jazzer failure from actual artifact | Implemented | Run `46975617496`, artifact `15657297867` |
 | Preserve existing Android CI and parser tests | In Progress | Confirm latest relevant run and instrumentation results |
 | ART/Jazzer launcher feasibility spike | Planned | Minimal target executes on API 36 ART and reports production coverage |
-| Host-JVM dependency boundary analysis | In Progress | Parser/model/composer trace and repository Java/Kotlin URI call-site audit recorded; plain-JVM compile/run proof still outstanding |
+| Host-JVM dependency boundary analysis | In Progress | Parser/model/composer trace, `CharacterSets` dependency, and repository Java/Kotlin URI call-site audit recorded; implementation and plain-JVM compile/run proof tracked by Issue #60 |
 | Compare options and finalize ADR | Planned | Evidence-based decision and reviewed ADR update |
+| Isolate parser runtime dependencies | Planned | Issue #60 acceptance criteria and behavior-preserving contract tests pass |
 | Implement chosen harness | Blocked | Architecture decision accepted |
 | Close Issue #56 | Blocked | All acceptance criteria pass |
 
