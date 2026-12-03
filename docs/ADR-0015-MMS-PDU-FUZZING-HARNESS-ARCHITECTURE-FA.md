@@ -35,6 +35,21 @@ Do not make an implementation or release-gate decision yet. Evaluate two bounded
 
 The spike must compare feasibility, coverage fidelity, maintenance burden, runtime stability, dependency/SCA and licensing, CI cost, and compatibility with API 26–36. Select one architecture only after evidence is recorded.
 
+## Initial production dependency map
+
+A source inspection of the production parser tree on `security/harden-mms-pdu-parser` confirms that the Android framework boundary is narrower than the full module:
+
+- `PduParser.java` imports and instantiates `android.util.SparseArray` in its header/value parsing paths (including the maps passed to value parsers).
+- `PduHeaders.java` stores its header map as `SparseArray<Object>`.
+- `PduPart.java` uses `SparseArray<Object>` for part headers and exposes `android.net.Uri` in its data-URI field and public getter/setter.
+- `PduBody.java` uses `java.util.Vector` and has no direct Android framework import.
+- `MmsPduLog.java` has no Android import in the inspected source.
+- `MmsPduParser.java` itself has no Android import; it delegates to `PduParser`.
+
+This makes `SparseArray` the first concrete host-runtime blocker to investigate, while `Uri` is a model/API compatibility boundary that must be traced through all module and app call sites before any change. Do not assume that `Uri` is unreachable merely because the fuzz target does not explicitly call its accessors; class verification and public model compatibility must be tested.
+
+The next source-analysis task is to trace every `PduPart.getDataUri()/setDataUri()` call site and every `SparseArray` operation, then compare a platform-independent representation against the existing API contract. A collection replacement or URI representation change is a production API/behavior change and requires focused contract tests plus existing parser/instrumentation regression tests. No such refactor has been made in this spike.
+
 ## Required invariants
 
 - Keep `core/mms-pdu` production behavior unchanged during the initial feasibility stage.
