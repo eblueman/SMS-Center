@@ -112,7 +112,7 @@ This refactor is not approved yet. It changes production model implementation an
 | Record Robolectric/Jazzer failure from actual artifact | Implemented | Run `46975617496`, artifact `15657297867` |
 | Preserve existing Android CI and parser tests | In Progress | Confirm latest relevant run and instrumentation results |
 | ART/Jazzer launcher feasibility spike | Planned | Minimal target executes on API 36 ART and reports production coverage |
-| Host-JVM dependency boundary analysis | Planned | Dependency map and compile/run proof without Robolectric or framework shims |
+| Host-JVM dependency boundary analysis | In Progress | Parser/model/composer dependency trace recorded; full call-site audit and compile/run proof still outstanding |
 | Compare options and finalize ADR | Planned | Evidence-based decision and reviewed ADR update |
 | Implement chosen harness | Blocked | Architecture decision accepted |
 | Close Issue #56 | Blocked | All acceptance criteria pass |
