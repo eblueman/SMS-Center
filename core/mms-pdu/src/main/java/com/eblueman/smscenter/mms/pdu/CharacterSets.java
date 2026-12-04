@@ -403,7 +403,7 @@ public class CharacterSets {
 
     static {
         // Create the HashMaps.
-        MIBENUM_TO_NAME_MAP = new Map<Integer, String>();
+        MIBENUM_TO_NAME_MAP = new HashMap<Integer, String>();
         NAME_TO_MIBENUM_MAP = new HashMap<String, Integer>();
         if (MIBENUM_NUMBERS.length != MIME_NAMES.length) throw new IllegalStateException("Character set table mismatch");
         final int count = MIBENUM_NUMBERS.length - 1;

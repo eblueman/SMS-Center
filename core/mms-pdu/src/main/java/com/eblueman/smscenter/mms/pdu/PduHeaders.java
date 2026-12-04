@@ -348,7 +348,7 @@ public class PduHeaders {
      * Constructor of PduHeaders.
      */
     public PduHeaders() {
-        mHeaderMap = new Map<Integer, Object>();
+        mHeaderMap = new HashMap<Integer, Object>();
     }
 
     /**

@@ -842,7 +842,7 @@ public class PduParser {
                 }
 
                 case PduHeaders.CONTENT_TYPE: {
-                    Map<Integer, Object> map = new Map<Integer, Object>();
+                    Map<Integer, Object> map = new HashMap<Integer, Object>();
                     byte[] contentType =
                             parseContentType(pduDataStream, map);
 
@@ -928,7 +928,7 @@ public class PduParser {
             }
 
             /* parse part's content-type */
-            Map<Integer, Object> map = new Map<Integer, Object>();
+            Map<Integer, Object> map = new HashMap<Integer, Object>();
             byte[] contentType = parseContentType(pduDataStream, map);
             if (contentType == null || contentType.length == 0) {
                 // Invalid content-type boundaries must reject the entire part.
