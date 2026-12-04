@@ -31,6 +31,7 @@ sourceSets {
 dependencies {
     // Compile-only: the host runtime and tests must not receive Android framework classes.
     compileOnly(files(androidJar))
+    testCompileOnly(files(androidJar))
     testImplementation(libs.junit)
 }
 
