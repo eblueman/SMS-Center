@@ -162,3 +162,19 @@ This refactor is not approved yet. It changes production model implementation an
 - [Issue #62 — Android ART Jazzer feasibility](https://github.com/eblueman/SMS-Center/issues/62)
 - [PR #59 — workflow registration](https://github.com/eblueman/SMS-Center/pull/59)
 - [ADR-0014 — inbound MMS and PDU parsing boundary](ADR-0014-INBOUND-MMS-WAP-PUSH-ARCHITECTURE-FA.md)
+
+
+## API compatibility policy decision (2026-12-04)
+
+**Owner decision recorded:** `:core:mms-pdu` is an internal, pre-release module. The project does **not** promise source or binary compatibility to external consumers for this module at this stage.
+
+Consequences for Issue #60:
+
+- The two `protected static` `PduParser` methods that currently accept `SparseArray<Object>` may be changed to standard-Java collection descriptors as part of the bounded refactor. Their source/JVM descriptors are not treated as externally stable API.
+- Do not add Android-typed compatibility overloads solely to preserve those pre-release descriptors; such overloads would undermine the host-JVM runtime-closure objective.
+- This decision is limited to the module's external source/binary compatibility promise. It does **not** authorize parser semantic changes or silently changing the outgoing MMS data-URI behavior.
+- Keep `PduPart.getDataUri()/setDataUri(Uri)` unchanged in the first feasibility implementation. Preserve and test the URI-backed `PduComposer` path. Any later URI API migration requires its own explicit design and review.
+- Preserve the existing behavior of `PduHeaders.hasHeader`, including its non-null-value semantics, and prove map behavior for absent keys, defaults, explicit nulls where applicable, and same-key overwrite.
+
+This owner decision resolves the compatibility-policy prerequisite recorded in the Additional API compatibility boundary section. Issue #60's expanded test plan has received architecture review comments, and the bounded implementation may now proceed on a dedicated branch/PR. The implementation remains subject to all acceptance tests, code review, CI gates, and separate API/runtime evidence; this is not approval to merge or release.
+
