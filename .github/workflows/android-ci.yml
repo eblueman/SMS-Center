@@ -51,7 +51,7 @@ jobs:
           PY
 
       - name: Verify Android project
-        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease :core:domain:test :core:data:assembleDebug :core:data:assembleDebugAndroidTest :core:data:lintDebug :core:mms-pdu:assembleDebug :core:mms-pdu:assembleRelease :core:mms-pdu:assembleDebugAndroidTest :core:mms-pdu:lintDebug :core:mms-pdu:lintRelease
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease :core:domain:test :core:data:assembleDebug :core:data:assembleDebugAndroidTest :core:data:lintDebug :core:mms-pdu:assembleDebug :core:mms-pdu:assembleRelease :core:mms-pdu:assembleDebugAndroidTest :core:mms-pdu:lintDebug :core:mms-pdu:lintRelease :core:mms-pdu-host-jvm:test
 
       - name: Upload debug APK and verification reports
         if: success()
@@ -72,6 +72,8 @@ jobs:
             core/mms-pdu/build/reports/lint-results-release.html
             core/mms-pdu/build/reports/tests/**
             core/mms-pdu/build/test-results/**
+            core/mms-pdu-host-jvm/build/reports/tests/test/**
+            core/mms-pdu-host-jvm/build/test-results/test/**
           if-no-files-found: error
           retention-days: 14
 

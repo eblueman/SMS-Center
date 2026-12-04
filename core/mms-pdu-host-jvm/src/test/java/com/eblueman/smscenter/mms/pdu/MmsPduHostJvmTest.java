@@ -3,7 +3,6 @@ package com.eblueman.smscenter.mms.pdu;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -22,6 +21,13 @@ public class MmsPduHostJvmTest {
             throw new AssertionError("Android framework unexpectedly present on host runtime classpath");
         } catch (ClassNotFoundException expected) {
             // The Android SDK is compile-only for this source set.
+        }
+
+        try {
+            Class.forName("android.net.Uri");
+            throw new AssertionError("Android Uri unexpectedly present on host runtime classpath");
+        } catch (ClassNotFoundException expected) {
+            // Public Uri descriptors are retained, but Android runtime classes are not.
         }
 
         MmsPduParser parser = new MmsPduParser();
@@ -53,17 +59,16 @@ public class MmsPduHostJvmTest {
     }
 
     @Test
-    public void partHeaderMapPreservesOverwriteAndTypedAccessors() {
+    public void partHeaderMapPreservesOverwriteAndTypedAccessors() throws Exception {
         PduPart part = new PduPart();
         part.setContentId("first".getBytes());
         part.setContentId("second".getBytes());
         assertArrayEquals("<second>".getBytes(), part.getContentId());
 
-        part.setCharset(CharacterSets.MIBENUM_UTF_8);
-        assertEquals(CharacterSets.MIBENUM_UTF_8, part.getCharset());
+        part.setCharset(CharacterSets.getMibEnumValue(CharacterSets.MIMENAME_UTF_8));
+        assertEquals(CharacterSets.getMibEnumValue(CharacterSets.MIMENAME_UTF_8), part.getCharset());
         part.setData(new byte[] {1, 2, 3});
         assertArrayEquals(new byte[] {1, 2, 3}, part.getData());
-        assertNull(part.getDataUri());
     }
 
     @Test
