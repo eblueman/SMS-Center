@@ -1,7 +1,7 @@
 # ADR-0015 — MMS PDU coverage-guided fuzzing harness architecture
 
 - Status: Proposed — implementation blocked pending architecture spike evidence
-- Date: 2026-12-03
+- Date: 2026-12-04
 - Related: Issue #56, Issue #60, Issue #62, PR #58, PR #59, ADR-0014
 - Branch: `security/mms-pdu-fuzz-architecture-spike`
 - Scope: coverage-guided fuzzing of the production `:core:mms-pdu` parser. This ADR does not change parser behavior, AndroidJUnit4 instrumentation, application integration, or release gates.
@@ -12,7 +12,7 @@ PR #58 head `e17db23f84bfc3156c47adb6972d5ac76e1d02aa` attempted Jazzer JUnit 5 
 
 The GitHub Actions run `46975617496` completed with failure. Its artifact `15657297867` showed that the production parser module assembled and the non-fuzzing valid-seed smoke test passed, but all four `@FuzzTest` invocations failed at the host-JVM/Robolectric sandbox class-loader boundary. Reported failures included `ClassNotFoundException: com.code_intelligence.jazzer.runtime.JazzerInternal` and `NoClassDefFoundError` for Jazzer runtime classes. No usable parser coverage report was produced. This is a harness integration failure, not evidence of a parser vulnerability.
 
-The independent Android CI run `46975617530` passed its build, JVM tests and lint steps. The API 36 parser instrumentation result must be evaluated separately from that run and from Robolectric.
+The independent Android CI run `46975617530` passed its build, JVM tests and lint steps. A subsequent rerun, workflow run [47087796516](https://github.com/eblueman/SMS-Center/actions/runs/47087796516), completed both `Build, JVM tests, and lint` and `Android PDU decoder and MMS parser instrumentation (API 36 emulator)` successfully, including report upload. The separate `Full Android instrumentation (hardware-accelerated runner)` job was skipped, not passed. This is API 36 emulator evidence for the tests executed by that job only; it is not API 26–35 or physical-device/OEM/carrier evidence.
 
 The AndroidX AAR extraction changes addressed dependency resolution but did not solve the runtime boundary. Further speculative classpath additions to the Robolectric harness are therefore not an accepted direction.
 
@@ -21,7 +21,7 @@ The AndroidX AAR extraction changes addressed dependency resolution but did not 
 | Option | Current evidence | Assessment |
 |---|---|---|
 | Jazzer JUnit 5 inside Robolectric | Actual CI run fails at class-loader boundary; no valid coverage | Reject this integration for the next iteration |
-| Jazzer on Android ART / emulator | Upstream Jazzer and rules_fuzzing documentation demonstrate Java fuzz targets, but the reviewed material does not establish a supported Android ART launcher | Unproven; permit only a bounded feasibility spike |
+| Jazzer on Android ART / emulator | Exact upstream v0.30.0 source contains a documented Android build path (`CONTRIBUTING.md`), `//launcher/android:jazzer_android` (min SDK 26), an Android standalone APK, and AndroidRuntime initialization. However, the general README platform matrix lists only Linux/macOS/Windows and Android Bazel targets are tagged `manual`. | Upstream-provided manual Android launcher exists; not a standard released-platform guarantee. Build/install/runtime/coverage proof remains unverified. |
 | Plain host-JVM Jazzer with raw `android-all` | PR #58 prototype README records a prior raw-JVM attempt failing in `SparseArray.put` with `UnsatisfiedLinkError: dalvik.system.VMRuntime.newUnpaddedArray`; raw framework JAR is not a complete ART runtime | Reject as-is; do not retry by merely adding `android-all` to the host classpath |
 | Host-JVM Jazzer against an isolated production parser core | The parser's actual reachable Android dependencies are now narrowed to `SparseArray` collection operations plus `PduPart`'s `Uri` model/API boundary; the outgoing composer also consumes that URI | Candidate only after a behavior-preserving production boundary refactor and plain-JVM proof; no copied parser or Android shims |
 | Android instrumentation with deterministic mutation | Existing Android instrumentation/mutation tests remain useful and execute in Android runtime, but deterministic mutation is not coverage-guided fuzzing | Preserve as regression evidence; does not close Issue #56 |
@@ -35,6 +35,20 @@ Do not make an implementation or release-gate decision yet. Evaluate two bounded
 2. **Platform-independent host harness:** map every Android framework dependency reachable from both public parser entry points. Determine whether a small production refactor can isolate framework-dependent value/model operations behind stable interfaces or replace inappropriate framework collection/URI dependencies with standard Java types without changing parser semantics. Compile and fuzz the actual production sources; no copied parser, fake Android framework stubs, or custom framework shims.
 
 The spike must compare feasibility, coverage fidelity, maintenance burden, runtime stability, dependency/SCA and licensing, CI cost, and compatibility with API 26–36. Select one architecture only after evidence is recorded.
+
+## Upstream ART launcher evidence (2026-12-04)
+
+The exact upstream Jazzer tag `v0.30.0` was inspected through the official `CodeIntelligenceTesting/jazzer` repository:
+
+- [`CONTRIBUTING.md`](https://github.com/CodeIntelligenceTesting/jazzer/blob/v0.30.0/CONTRIBUTING.md) documents Android builds on Linux and macOS, requires the Android SDK and side-by-side NDK, and gives the build command `bazel build //launcher/android:jazzer_android`.
+- [`launcher/android/BUILD.bazel`](https://github.com/CodeIntelligenceTesting/jazzer/blob/v0.30.0/launcher/android/BUILD.bazel) defines the `jazzer_android` Android binary with `min_sdk_version = 26`. The target is tagged `manual` and excluded on Windows.
+- [`src/main/java/com/code_intelligence/jazzer/android/BUILD.bazel`](https://github.com/CodeIntelligenceTesting/jazzer/blob/v0.30.0/src/main/java/com/code_intelligence/jazzer/android/BUILD.bazel) defines `jazzer_standalone_android`, `dex_file_manager` and Android-specific runtime/native tooling targets, also tagged `manual`.
+- [`Jazzer.java`](https://github.com/CodeIntelligenceTesting/jazzer/blob/v0.30.0/src/main/java/com/code_intelligence/jazzer/Jazzer.java) initializes `AndroidRuntime` when `IS_ANDROID` is true before starting the in-process fuzz driver.
+- The public [`README.md`](https://github.com/CodeIntelligenceTesting/jazzer/blob/v0.30.0/README.md) platform matrix lists Linux, macOS and Windows, but not Android.
+
+**Conclusion:** the pinned upstream source provides an explicit, documented, manually built Android/ART launcher path. It is not accurate to call Android wholly unsupported; it is equally inaccurate to claim Android is a standard released platform with the same support status as the README-listed platforms. Classify it as an upstream-provided manual Android path pending a reproducible build and device proof.
+
+**Still unproven:** successful Bazel build in our CI environment, installation/launch on API 36, execution of the actual SMS-Center fuzz target, instrumentation of production `PduParser`, non-zero line and branch coverage attributable to production source, bounded crash artifact/replay, and SCA/license/runtime assessment. The next experiment is only a minimal build/install/launch smoke test followed by a parser-entry proof; no full fuzz campaign or required CI gate is authorized yet.
 
 ## Initial production dependency map
 
@@ -115,7 +129,7 @@ This refactor is not approved yet. It changes production model implementation an
 |---|---|---|
 | Record Robolectric/Jazzer failure from actual artifact | Implemented | Run `46975617496`, artifact `15657297867` |
 | Preserve existing Android CI and parser tests | In Progress | Confirm latest relevant run and instrumentation results |
-| ART/Jazzer launcher feasibility spike | Planned | Tracked by Issue #62; establish upstream-supported launcher and production coverage proof, or document unsupported/unproven status |
+| ART/Jazzer launcher feasibility spike | In Progress | Upstream v0.30.0 Android build/runtime path verified and recorded; Issue #62 still requires build/install/launch and actual production-parser coverage proof |
 | Host-JVM dependency boundary analysis | In Progress | Parser/model/composer trace, `CharacterSets` dependency, and repository Java/Kotlin URI call-site audit recorded; implementation and plain-JVM compile/run proof tracked by Issue #60 |
 | Compare options and finalize ADR | Planned | Evidence-based decision and reviewed ADR update |
 | Isolate parser runtime dependencies | Planned | Issue #60 acceptance criteria and behavior-preserving contract tests pass |
