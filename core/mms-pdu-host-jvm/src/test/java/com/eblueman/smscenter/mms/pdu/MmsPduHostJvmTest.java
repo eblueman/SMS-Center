@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import java.io.ByteArrayOutputStream;
 import java.lang.reflect.Field;
 import java.util.Map;
 import java.nio.charset.StandardCharsets;
@@ -28,20 +29,22 @@ public class MmsPduHostJvmTest {
         };
     }
 
-    private static byte[] retrieveConfErrorFixture() {
-        byte[] contentType = "application/vnd.wap.multipart.mixed".getBytes(StandardCharsets.US_ASCII);
-        byte[] pdu = new byte[2 + 2 + 6 + 2 + 1 + contentType.length + 1];
-        int offset = 0;
-        pdu[offset++] = (byte) 0x8C; pdu[offset++] = (byte) 0x84; // Message-Type: Retrieve-Conf
-        pdu[offset++] = (byte) 0x8D; pdu[offset++] = (byte) 0x92; // MMS-Version: 1.2
-        pdu[offset++] = (byte) 0x85; pdu[offset++] = 0x04;       // Date: long-integer
-        pdu[offset++] = 0x65; pdu[offset++] = 0x53; pdu[offset++] = (byte) 0xF1; pdu[offset++] = 0x00;
-        pdu[offset++] = (byte) 0x99; pdu[offset++] = (byte) 0xC0; // Retrieve-Status: transient failure
-        pdu[offset++] = (byte) 0x84;                              // Content-Type
-        System.arraycopy(contentType, 0, pdu, offset, contentType.length);
-        offset += contentType.length;
-        pdu[offset] = 0;
-        return pdu;
+    private static byte[] retrieveConfMultipartFixture() {
+        ByteArrayOutputStream pdu = new ByteArrayOutputStream();
+        pdu.write(0x8C); pdu.write(0x84); // Message-Type: Retrieve-Conf
+        pdu.write(0x8D); pdu.write(0x92); // MMS-Version: 1.2
+        pdu.write(0x85); pdu.write(0x04); // Date: long-integer
+        pdu.write(0x65); pdu.write(0x53); pdu.write(0xF1); pdu.write(0x00);
+        pdu.write(0x84); // Content-Type
+        pdu.writeBytes("application/vnd.wap.multipart.mixed".getBytes(StandardCharsets.US_ASCII));
+        pdu.write(0); // WAP text-string terminator
+        pdu.write(1); // one part
+        pdu.write(11); // part header length: "text/plain" + terminator
+        pdu.write(1); // one data byte
+        pdu.writeBytes("text/plain".getBytes(StandardCharsets.US_ASCII));
+        pdu.write(0); // part Content-Type terminator
+        pdu.write('x');
+        return pdu.toByteArray();
     }
 
     @Test
@@ -64,8 +67,11 @@ public class MmsPduHostJvmTest {
         MmsPduParser parser = new MmsPduParser();
         assertNotNull("Valid synthetic Notification-Ind must parse on a plain JVM",
                 parser.parseNotificationInd(notificationIndFixture()));
-        assertNotNull("Valid synthetic error Retrieve-Conf must parse on a plain JVM",
-                parser.parseRetrieveConf(retrieveConfErrorFixture()));
+        RetrieveConf retrieveConf = parser.parseRetrieveConf(retrieveConfMultipartFixture());
+        assertNotNull("Valid synthetic multipart Retrieve-Conf must parse on a plain JVM", retrieveConf);
+        assertNotNull(retrieveConf.getBody());
+        assertEquals(1, retrieveConf.getBody().getPartsNum());
+        assertArrayEquals(new byte[] {'x'}, retrieveConf.getBody().getPart(0).getData());
         assertNull(parser.parseNotificationInd(new byte[] {
                 (byte) PduHeaders.MESSAGE_TYPE, (byte) PduHeaders.MESSAGE_TYPE_NOTIFICATION_IND
         }));
