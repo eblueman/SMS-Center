@@ -147,7 +147,7 @@ This refactor is not approved yet. It changes production model implementation an
 | ART/Jazzer launcher feasibility spike | In Progress | Upstream v0.30.0 manual Android launcher and ART path verified; standard `--coverage_report`/`--coverage_dump` are rejected on Android. Issue #62 must determine whether a supported source-attributed coverage alternative exists; otherwise recommend stopping this route |
 | Host-JVM dependency boundary analysis | In Progress | Parser/model/composer trace, `CharacterSets` dependency, and repository Java/Kotlin URI call-site audit recorded; implementation and plain-JVM compile/run proof tracked by Issue #60 |
 | Compare options and finalize ADR | Planned | Evidence-based decision and reviewed ADR update |
-| Isolate parser runtime dependencies | Planned | Issue #60 acceptance criteria and behavior-preserving contract tests pass |
+| Isolate parser runtime dependencies | In Progress | Dedicated PR #63; parser map replacement and host-JVM source-set feasibility tests are under CI validation |
 | Implement chosen harness | Blocked | Architecture decision accepted |
 | Close Issue #56 | Blocked | All acceptance criteria pass |
 
