@@ -304,7 +304,7 @@ public class MmsPduParserHardeningTest {
         byte[] invalidWellKnownType = new byte[] {(byte) 0xFF};
         assertNull(PduParser.parseContentType(
                 new ByteArrayInputStream(invalidWellKnownType),
-                new android.util.SparseArray<>()));
+                new java.util.HashMap<>()));
     }
 
     @Test
@@ -408,7 +408,7 @@ public class MmsPduParserHardeningTest {
 
         assertNull(PduParser.parseContentType(
                 new java.io.ByteArrayInputStream(malformed),
-                new android.util.SparseArray<>()));
+                new java.util.HashMap<>()));
     }
 
     @Test
@@ -461,7 +461,7 @@ public class MmsPduParserHardeningTest {
         try {
             PduParser.parseContentTypeParams(
                     new ByteArrayInputStream(truncated),
-                    new android.util.SparseArray<>(),
+                    new java.util.HashMap<>(),
                     truncated.length);
             fail("Truncated charset text-string must be rejected");
         } catch (IllegalArgumentException expected) {
