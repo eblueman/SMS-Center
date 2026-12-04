@@ -88,13 +88,26 @@ The URI boundary is distinct from parsing:
 - A source-tree audit of the repository's Java/Kotlin production and test files found `PduComposer.java` as the only call site of `PduPart.getDataUri()` (line 1059). No call site of `setDataUri()` was found; only its declaration was found in `PduPart`. No app-layer or test-layer use of either accessor was found in the inspected source tree. This is a repository snapshot audit, not a guarantee about external consumers of this public module API.
 - No production parser change has been made. The URI API is part of the module's public source contract and must be handled deliberately even though no in-repository setter caller was found.
 
+## Additional API compatibility boundary (2026-12-04)
+
+A direct inspection of the production `PduParser.java` source found two additional Android-typed API descriptors that must be included in the compatibility review:
+
+- `protected static parseContentTypeParams(..., SparseArray<Object>, ...)` (source line 1401 on the inspected branch snapshot).
+- `protected static parseContentType(..., SparseArray<Object>)` (source line 1591 on the inspected branch snapshot).
+
+These are protected static methods on a public class. Replacing their parameter type with `Map<Integer, Object>` changes their source and JVM method descriptors and can break external subclasses or already-compiled consumers, even if all in-repository call sites are updated. The existing URI audit does not cover this separate compatibility boundary.
+
+Before implementation, record whether `:core:mms-pdu` promises compatibility to external consumers and choose/document a source- and binary-compatibility strategy. Do not retain an Android-typed compatibility overload in the host-JVM parser dependency closure unless its class-resolution/runtime impact is explicitly proven. If compatibility cannot be preserved without reintroducing an Android runtime dependency, treat that as a deliberate API migration requiring separate review rather than silently changing the contract.
+
+The Issue #60 test matrix must additionally cover these method descriptors, `PduHeaders.hasHeader` semantics (currently based on a non-null retrieved value), and an audit proving that the host-JVM runtime closure contains no `android.*` classes. The Android SDK `android.jar` must be compile-only and absent from the runtime classpath.
+
 ## Updated architecture assessment
 
 The PR #58 prototype README records an earlier plain-host-JVM attempt using raw `android-all` that failed in `SparseArray.put` with `UnsatisfiedLinkError: dalvik.system.VMRuntime.newUnpaddedArray`. This is direct evidence that putting the raw framework JAR on a host JVM classpath is not a viable replacement for ART or Robolectric. The Robolectric sandbox attempt separately failed at the Jazzer class-loader boundary, so neither of those existing configurations is accepted.
 
 A narrowly scoped production refactor may make a genuine host-JVM harness possible. Use the least invasive sequence and do not change the URI API speculatively:
 
-1. Replace all parser-reachable integer-keyed `SparseArray` usages in `PduParser`, `PduHeaders`, `PduPart`, and `CharacterSets` with standard Java map behavior, after proving equivalent key lookup, missing-key/default-value, and null handling. No code may depend on SparseArray's sorted index access.
+1. Replace all parser-reachable integer-keyed `SparseArray` usages in `PduParser`, `PduHeaders`, `PduPart`, and `CharacterSets` with standard Java map behavior, after proving equivalent key lookup, missing-key/default-value, and null handling. No code may depend on SparseArray's sorted index access. Before changing the two protected `PduParser` method descriptors that currently accept `SparseArray<Object>`, record the module's external compatibility promise and the source/binary compatibility strategy.
 2. First compile the actual parser dependency closure with the Android SDK `android.jar` as compile-only, but omit Android-only composer/runtime sources from the host-JVM source set. Keep the public `PduPart.getDataUri()/setDataUri(Uri)` signatures unchanged in this first experiment and prove whether JVM class loading and both parser entry points work without Android classes at runtime. This is a feasibility test, not an assumption that lazy class resolution will succeed.
 3. If the Uri type prevents class loading, stop and design an explicit Android-side data-URI adapter/composer boundary as a separately reviewed compatibility change. Do not introduce fake `android.net.Uri`, custom framework shims, or silently remove public methods.
 4. Build the fuzz target from the actual production parser and its dependency closure, with checked-in synthetic valid PDU seeds. Do not require Android `Context`/composer initialization in the host harness.
