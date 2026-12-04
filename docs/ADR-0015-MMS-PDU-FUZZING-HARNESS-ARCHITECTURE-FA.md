@@ -143,11 +143,11 @@ This refactor is not approved yet. It changes production model implementation an
 | Work item | Status | Exit evidence |
 |---|---|---|
 | Record Robolectric/Jazzer failure from actual artifact | Implemented | Run `46975617496`, artifact `15657297867` |
-| Preserve existing Android CI and parser tests | In Progress | Confirm latest relevant run and instrumentation results |
+| Preserve existing Android CI and parser tests | In Progress | API 36 app instrumentation 15/15 and MMS parser instrumentation 22/22 passed in run `47286698843`; full self-hosted Android instrumentation was skipped |
 | ART/Jazzer launcher feasibility spike | In Progress | Upstream v0.30.0 manual Android launcher and ART path verified; standard `--coverage_report`/`--coverage_dump` are rejected on Android. Issue #62 must determine whether a supported source-attributed coverage alternative exists; otherwise recommend stopping this route |
-| Host-JVM dependency boundary analysis | In Progress | Parser/model/composer trace, `CharacterSets` dependency, and repository Java/Kotlin URI call-site audit recorded; implementation and plain-JVM compile/run proof tracked by Issue #60 |
+| Host-JVM dependency boundary analysis | Implemented | Actual production parser source compiles and both entry points execute on plain JVM; host runtime test confirms `android.util.SparseArray` and `android.net.Uri` absent. Run `47286698843`, host suite 4/4 passed |
 | Compare options and finalize ADR | Planned | Evidence-based decision and reviewed ADR update |
-| Isolate parser runtime dependencies | In Progress | Dedicated PR #63; parser map replacement and host-JVM source-set feasibility tests are under CI validation |
+| Isolate parser runtime dependencies | In Progress | Dedicated PR #63; initial Map refactor, host runtime closure, 4/4 host tests and 22/22 API 36 MMS instrumentation passed in run `47286698843`; performance, SCA/license and API 26–36 evidence remain open |
 | Implement chosen harness | Blocked | Architecture decision accepted |
 | Close Issue #56 | Blocked | All acceptance criteria pass |
 
@@ -205,5 +205,7 @@ The current PR #63 implementation branch contains the initial feasibility slice:
 - Host tests include synthetic valid Notification-Ind and multipart Retrieve-Conf fixtures, exercise real `PduPart` creation and data parsing, check header/charset map semantics, and assert Android framework classes are absent from the host runtime.
 - Android instrumentation includes a file-URI-backed composer serialization regression that checks the exact part payload bytes.
 
-At this checkpoint these are **implemented test cases, not yet accepted test results**. The latest PR #63 CI run must complete successfully before any test is marked passed. Full parser fixture parity, dependency/SCA/license review, measured performance, and API 26–36/physical-device compatibility remain separate evidence requirements.
+**CI evidence (2026-12-04):** PR #63 head `8195d9ae6cbaa7dde470554e7b91ac8565230f60` passed [workflow run 47286698843](https://github.com/eblueman/SMS-Center/actions/runs/47286698843). The host-JVM parser suite passed 4/4 tests (zero failures/errors/skips), including both production parser entry points, successful multipart Retrieve-Conf with a real `PduPart`, map/null semantics, charset lookup, and Android runtime-class absence. API 36 emulator instrumentation passed 22/22 MMS PDU tests (including the URI-backed `PduComposer` regression) and 15/15 app tests. The Build/JVM/lint and API 36 PDU instrumentation jobs succeeded. Full self-hosted Android instrumentation was skipped by workflow conditions and is not counted as passed.
+
+This validates the first host-JVM feasibility slice, not final acceptance of Issue #60 or selection of the fuzz architecture. Full regression parity beyond the current suite, performance/memory comparison of `HashMap` versus `SparseArray`, dependency/SCA/license review, API 26–36 and physical-device compatibility, and code review remain separate evidence requirements.
 
