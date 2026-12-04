@@ -26,6 +26,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import android.content.Context;
+import android.net.Uri;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -170,6 +171,45 @@ public class MmsPduParserHardeningTest {
                 parsed.getExpiry() >= parseStartedAtSeconds + input.getExpiry());
         assertTrue("Expiry must remain within the encoded relative interval",
                 parsed.getExpiry() <= parseFinishedAtSeconds + input.getExpiry());
+    }
+
+    @Test
+    public void composerSerializesUriBackedPartWithoutChangingData() throws Exception {
+        byte[] expected = ascii("uri-backed-mms-payload");
+        File source = File.createTempFile("mms-uri-part-", ".bin", targetContext().getCacheDir());
+        try {
+            try (FileOutputStream output = new FileOutputStream(source)) {
+                output.write(expected);
+            }
+
+            SendReq input = createSendRequest(1, "uri-backed");
+            PduPart part = input.getBody().getPart(0);
+            part.setData(null);
+            part.setDataUri(Uri.fromFile(source));
+
+            byte[] encoded = new PduComposer(targetContext(), input).make();
+            assertNotNull("Composer must serialize a URI-backed part", encoded);
+            assertTrue("Serialized PDU must contain the exact URI-backed part bytes",
+                    containsBytes(encoded, expected));
+        } finally {
+            //noinspection ResultOfMethodCallIgnored
+            source.delete();
+        }
+    }
+
+    private static boolean containsBytes(byte[] haystack, byte[] needle) {
+        if (needle.length == 0 || haystack.length < needle.length) return false;
+        for (int i = 0; i <= haystack.length - needle.length; i++) {
+            boolean matches = true;
+            for (int j = 0; j < needle.length; j++) {
+                if (haystack[i + j] != needle[j]) {
+                    matches = false;
+                    break;
+                }
+            }
+            if (matches) return true;
+        }
+        return false;
     }
 
     @Test
