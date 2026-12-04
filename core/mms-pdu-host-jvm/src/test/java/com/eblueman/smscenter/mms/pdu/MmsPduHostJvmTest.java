@@ -30,7 +30,7 @@ public class MmsPduHostJvmTest {
 
     private static byte[] retrieveConfErrorFixture() {
         byte[] contentType = "application/vnd.wap.multipart.mixed".getBytes(StandardCharsets.US_ASCII);
-        byte[] pdu = new byte[2 + 2 + 5 + 2 + 1 + contentType.length + 1];
+        byte[] pdu = new byte[2 + 2 + 6 + 2 + 1 + contentType.length + 1];
         int offset = 0;
         pdu[offset++] = (byte) 0x8C; pdu[offset++] = (byte) 0x84; // Message-Type: Retrieve-Conf
         pdu[offset++] = (byte) 0x8D; pdu[offset++] = (byte) 0x92; // MMS-Version: 1.2
