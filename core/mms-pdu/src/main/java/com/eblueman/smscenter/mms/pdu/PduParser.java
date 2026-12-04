@@ -18,7 +18,8 @@
 
 package com.eblueman.smscenter.mms.pdu;
 
-import android.util.SparseArray;
+import java.util.HashMap;
+import java.util.Map;
 
 import com.eblueman.smscenter.mms.InvalidHeaderValueException;
 import com.eblueman.smscenter.mms.ContentType;
@@ -841,7 +842,7 @@ public class PduParser {
                 }
 
                 case PduHeaders.CONTENT_TYPE: {
-                    SparseArray<Object> map = new SparseArray<Object>();
+                    Map<Integer, Object> map = new Map<Integer, Object>();
                     byte[] contentType =
                             parseContentType(pduDataStream, map);
 
@@ -927,7 +928,7 @@ public class PduParser {
             }
 
             /* parse part's content-type */
-            SparseArray<Object> map = new SparseArray<Object>();
+            Map<Integer, Object> map = new Map<Integer, Object>();
             byte[] contentType = parseContentType(pduDataStream, map);
             if (contentType == null || contentType.length == 0) {
                 // Invalid content-type boundaries must reject the entire part.
@@ -1398,7 +1399,7 @@ public class PduParser {
      * @param length        length of all the parameters
      */
     protected static void parseContentTypeParams(ByteArrayInputStream pduDataStream,
-            SparseArray<Object> map, Integer length) {
+            Map<Integer, Object> map, Integer length) {
         if (pduDataStream == null || length == null || length < 0
                 || length > MAX_PART_HEADER_BYTES || length > pduDataStream.available()) {
             throw new IllegalArgumentException("Invalid MMS content-type parameter length");
@@ -1588,7 +1589,7 @@ public class PduParser {
      * @return Content-Type value
      */
     protected static byte[] parseContentType(ByteArrayInputStream pduDataStream,
-            SparseArray<Object> map) {
+            Map<Integer, Object> map) {
         /**
          * From wap-230-wsp-20010705-a.pdf
          * Content-type-value = Constrained-media | Content-general-form

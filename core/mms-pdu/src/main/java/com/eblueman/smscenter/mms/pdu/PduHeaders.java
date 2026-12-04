@@ -18,7 +18,8 @@
 
 package com.eblueman.smscenter.mms.pdu;
 
-import android.util.SparseArray;
+import java.util.HashMap;
+import java.util.Map;
 
 import com.eblueman.smscenter.mms.InvalidHeaderValueException;
 
@@ -341,13 +342,13 @@ public class PduHeaders {
     /**
      * The map contains the value of all headers.
      */
-    private SparseArray<Object> mHeaderMap = null;
+    private Map<Integer, Object> mHeaderMap = null;
 
     /**
      * Constructor of PduHeaders.
      */
     public PduHeaders() {
-        mHeaderMap = new SparseArray<Object>();
+        mHeaderMap = new Map<Integer, Object>();
     }
 
     /**
@@ -739,6 +740,6 @@ public class PduHeaders {
     }
 
     public boolean hasHeader(int field) {
-        return mHeaderMap.get(field, null) != null;
+        return mHeaderMap.get(field) != null;
     }
 }
