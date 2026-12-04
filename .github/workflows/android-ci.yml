@@ -78,10 +78,15 @@ jobs:
           retention-days: 14
 
   pdu-instrumentation:
-    name: Android PDU decoder and MMS parser instrumentation (macOS hardware-accelerated emulator)
+    name: Android PDU/MMS instrumentation (API ${{ matrix.api-level }})
     if: github.event_name == 'pull_request'
     runs-on: macos-15-intel
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        api-level: [26, 36]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -111,10 +116,10 @@ jobs:
           print("Gradle Wrapper JAR checksum: OK")
           PY
 
-      - name: Run inbound PDU decoder and MMS parser tests on API 36 emulator
+      - name: Run inbound PDU decoder and MMS parser tests on API ${{ matrix.api-level }} emulator
         uses: ReactiveCircus/android-emulator-runner@e89f39f1abbbd05b1113a29cf4db69e7540cae5a
         with:
-          api-level: 36
+          api-level: ${{ matrix.api-level }}
           target: default
           arch: x86_64
           profile: pixel_2
@@ -127,7 +132,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: sms-center-pdu-instrumentation-${{ github.sha }}
+          name: sms-center-pdu-instrumentation-api-${{ matrix.api-level }}-${{ github.sha }}
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
