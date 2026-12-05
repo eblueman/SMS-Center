@@ -94,9 +94,9 @@ function buildRoadmap(issuesRaw, pullsRaw) {
       .filter(Boolean);
 
     for (const issue of linkedIssues) {
-      const checks = (issue.body || "").match(/^\\s*[-*]\\s+\\[([ xX])\\]/gm) || [];
+      const checks = (issue.body || "").match(/^\s*[-*]\s+\[([ xX])\]/gm) || [];
       totalCriteria += checks.length;
-      completedCriteria += checks.filter((check) => /\\[[xX]\\]/.test(check)).length;
+      completedCriteria += checks.filter((check) => /\[[xX]\]/.test(check)).length;
     }
 
     const activePullRequests = phase.pulls
