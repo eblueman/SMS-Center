@@ -256,3 +256,47 @@ The uploaded API-specific XML artifacts were inspected directly:
 Build/JVM tests/lint also passed. The separate full self-hosted Android instrumentation job was skipped by workflow conditions and is not counted as passed. This is emulator CI evidence only, not physical-device/OEM/carrier validation.
 
 This confirms the current PR head's configured API 26/API 36 matrix. Remaining Issue #60 gates are unchanged: HashMap-versus-SparseArray performance/memory measurement, dependency/SCA/license review, physical-device validation, broader code review and full parser regression parity. This checkpoint does not close Issue #60, select the final fuzz architecture, authorize Jazzer integration, a required fuzz CI gate, merge or release.
+
+
+## ART collection benchmark evidence (2026-12-05)
+
+PR #63 head `6c02892fca9e8ee1e8037df3f68c4ccd7219b682` passed [Android CI run 47543870264](https://github.com/eblueman/SMS-Center/actions/runs/47543870264). The dedicated benchmark Logcat was retained in the API-specific instrumentation artifacts and inspected.
+
+### API 26 emulator (Android 8.0, x86_64)
+
+| Keys | SparseArray median µs/cycle | HashMap median µs/cycle | SparseArray allocated bytes/cycle | HashMap allocated bytes/cycle |
+|---:|---:|---:|---:|---:|
+| 4 | 83.24 | 56.65 | 109 | 327 |
+| 8 | 46.20 | 34.94 | 163 | 546 |
+| 16 | 103.58 | 31.38 | 327 | 1201 |
+| 32 | 146.96 | 55.43 | 764 | 2293 |
+| 64 | 263.59 | 97.76 | 1529 | 4642 |
+
+### API 36 emulator
+
+| Keys | SparseArray median µs/cycle | HashMap median µs/cycle | SparseArray allocated bytes/cycle | HashMap allocated bytes/cycle |
+|---:|---:|---:|---:|---:|
+| 4 | 17.23 | 32.95 | 109 | 327 |
+| 8 | 269.39 | 16.84 | 109 | 546 |
+| 16 | 455.17 | 57.58 | 218 | 1201 |
+| 32 | 311.48 | 379.71 | 655 | 2402 |
+| 64 | 701.82 | 332.87 | 1419 | 4915 |
+
+### Interpretation and limitations
+
+- The measured ART allocation counter reports lower allocation volume for SparseArray at all tested cardinalities on both emulators. This is consistent with the expected boxing/node overhead of HashMap, but the counter is process-wide and approximate; it is not retained-heap or peak-memory measurement.
+- API 26 latency measurements favor HashMap in this single run at each tested cardinality. API 36 results are inconsistent across cardinalities (including large reversals between adjacent sizes), indicating substantial emulator/runtime noise or measurement interference. Do not treat these timings as a stable comparative performance result.
+- The benchmark creates a new collection for each cycle, inserts and retrieves synthetic integer-keyed values, and verifies a checksum. It does not measure end-to-end MMS parsing, GC pause impact, retained heap, concurrent access, or production workload distributions.
+- These results are directional emulator observations only. They do not establish that HashMap is universally faster, nor that the storage refactor is performance-neutral. Repeat on multiple representative physical devices and profile realistic parser workloads before making product-level performance claims.
+- The benchmark is non-gating; its success proves execution and checksum/latency assertions, not a performance threshold.
+
+### CI evidence for this checkpoint
+
+- Build/JVM tests/lint: passed.
+- API 26 emulator: MMS PDU 23/23 and app 15/15, zero failures/errors/skips.
+- API 36 emulator: MMS PDU 23/23 and app 15/15, zero failures/errors/skips.
+- The 23 MMS PDU tests comprise 22 parser/composer regression tests plus the benchmark test.
+- Host-JVM parser suite: 4/4 passed in the same verification task.
+- Full self-hosted Android instrumentation: skipped by workflow conditions; not counted as passed.
+
+This checkpoint satisfies the requirement to retain and inspect emulator benchmark output. It does not satisfy physical-device validation or final performance acceptance.
