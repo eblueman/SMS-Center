@@ -3,6 +3,17 @@ const REPO = "SMS-Center";
 const API = "https://api.github.com";
 const CACHE_SECONDS = 60;
 
+const ROADMAP = [
+  { id: 0, title: "شناخت، معماری و تثبیت", description: "خط مبنا، ساختار، معماری و بنچمارک", issues: [1, 3, 4], pulls: [5, 39, 47] },
+  { id: 1, title: "پایه پیام‌رسانی", description: "اسکلت Android، نقش پیش‌فرض و دریافت/ارسال SMS", issues: [8, 19, 20, 21, 38, 40, 42], pulls: [9, 18, 44, 45, 46] },
+  { id: 2, title: "Multipart SMS و MMS", description: "ارسال چندبخشی بدون fallback ناخواسته و مسیر مستقل MMS", issues: [22, 25, 27, 28, 37, 41, 55, 57], pulls: [23, 26, 29, 30, 31, 32, 33, 34, 35, 36, 49, 50, 51, 52] },
+  { id: 3, title: "موتور فیلترینگ", description: "قواعد شماره/متن، Regex امن و اولویت فهرست سفید/سیاه", issues: [], pulls: [] },
+  { id: 4, title: "حذف و مسدودسازی", description: "حذف مجاز با read-back و گزارش نتیجه واقعی", issues: [], pulls: [] },
+  { id: 5, title: "امکانات پیشرفته", description: "زمان‌بندی، Undo، اعلان‌ها، تم و پشتیبان‌گیری", issues: [12], pulls: [13, 14] },
+  { id: 6, title: "سخت‌سازی و انتشار آزمایشی", description: "امنیت، آزمون دستگاه، سازگاری و پایداری", issues: [6, 24, 48, 56, 60, 62], pulls: [53, 58, 61, 63] },
+  { id: 7, title: "انتشار عمومی", description: "آماده‌سازی انتشار، حریم خصوصی، rollout و پایش", issues: [], pulls: [] },
+];
+
 const securityHeaders = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -71,17 +82,77 @@ async function github(path, ctx) {
   return payload;
 }
 
+function buildRoadmap(issuesRaw, pullsRaw) {
+  const issueByNumber = new Map(issuesRaw.filter((item) => !item.pull_request).map((item) => [item.number, item]));
+  const pullByNumber = new Map(pullsRaw.map((item) => [item.number, item]));
+
+  const phases = ROADMAP.map((phase) => {
+    let completedCriteria = 0;
+    let totalCriteria = 0;
+    const linkedIssues = phase.issues
+      .map((number) => issueByNumber.get(number))
+      .filter(Boolean);
+
+    for (const issue of linkedIssues) {
+      const checks = (issue.body || "").match(/^\\s*[-*]\\s+\\[([ xX])\\]/gm) || [];
+      totalCriteria += checks.length;
+      completedCriteria += checks.filter((check) => /\\[[xX]\\]/.test(check)).length;
+    }
+
+    const activePullRequests = phase.pulls
+      .map((number) => pullByNumber.get(number))
+      .filter(Boolean)
+      .map((pull) => ({
+        number: pull.number,
+        title: pull.title,
+        url: pull.html_url,
+        draft: Boolean(pull.draft),
+      }));
+
+    const percent = totalCriteria ? Math.round((completedCriteria / totalCriteria) * 100) : 0;
+    let status = "شروع نشده";
+    if (activePullRequests.length) status = phase.id === 5 ? "در حال مستندسازی" : "در حال توسعه";
+    else if (completedCriteria > 0) status = "در حال تکمیل";
+    else if (!totalCriteria) status = "معیار پذیرش ثبت نشده";
+
+    return {
+      id: phase.id,
+      title: phase.title,
+      description: phase.description,
+      percent,
+      completedCriteria,
+      totalCriteria,
+      status,
+      issueLinks: linkedIssues.map((issue) => ({
+        number: issue.number,
+        title: issue.title,
+        url: issue.html_url,
+      })),
+      activePullRequests,
+    };
+  });
+
+  return {
+    overallPercent: Math.round(phases.reduce((sum, phase) => sum + phase.percent, 0) / phases.length),
+    completedCriteria: phases.reduce((sum, phase) => sum + phase.completedCriteria, 0),
+    totalCriteria: phases.reduce((sum, phase) => sum + phase.totalCriteria, 0),
+    method: "میانگین ساده ۸ مرحله؛ درصد هر مرحله از چک‌لیست‌های ثبت‌شده Issueهای مرتبط محاسبه می‌شود. مرحله‌های فاقد معیار پذیرش ثبت‌شده فعلاً صفر محسوب می‌شوند.",
+    phases,
+  };
+}
+
 async function getDashboardData(ctx) {
   const base = "/repos/" + OWNER + "/" + REPO;
   const [issuesRaw, pullsRaw, runsRaw, repo] = await Promise.all([
-    github(base + "/issues?state=open&per_page=100", ctx),
+    github(base + "/issues?state=all&per_page=100", ctx),
     github(base + "/pulls?state=open&per_page=100", ctx),
     github(base + "/actions/runs?per_page=8", ctx),
     github(base, ctx),
   ]);
 
-  const issues = issuesRaw
-    .filter((item) => !item.pull_request)
+  const openIssuesRaw = issuesRaw.filter((item) => !item.pull_request && item.state === "open");
+  const roadmap = buildRoadmap(issuesRaw, pullsRaw);
+  const issues = openIssuesRaw
     .map((item) => ({
       number: item.number,
       title: item.title,
@@ -128,6 +199,7 @@ async function getDashboardData(ctx) {
     summary: {
       openIssues: issues.length,
       openPullRequests: pulls.length,
+      projectProgress: roadmap.overallPercent,
       latestCi: latest ? {
         status: latest.status,
         conclusion: latest.conclusion,
@@ -138,6 +210,7 @@ async function getDashboardData(ctx) {
         updatedAt: latest.updatedAt,
       } : null,
     },
+    roadmap,
     issues: issues.slice(0, 12),
     pullRequests: pulls.slice(0, 10),
     workflowRuns: runs,
@@ -168,8 +241,10 @@ h1{font-size:clamp(25px,4vw,36px);line-height:1.3;margin:5px 0}.subtitle{color:v
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.list{display:grid;gap:9px}.item{padding:13px 14px;background:var(--panel2);border:1px solid #26364d;border-radius:12px;min-width:0}.item-title{font-size:14px;font-weight:700;overflow-wrap:anywhere}.meta{display:flex;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin-top:6px}.tag{display:inline-block;border:1px solid var(--line);border-radius:20px;padding:1px 8px;color:var(--muted);font-size:10px}
 .ci{display:flex;align-items:center;gap:12px}.ci-icon{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--panel2);font-size:19px;flex:none}.ci-title{font-weight:700}.ci-sub{font-size:12px;color:var(--muted);overflow-wrap:anywhere}.good{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--amber)}
 .empty,.loading{color:var(--muted);padding:18px;text-align:center}.foot{color:var(--muted);font-size:11px;margin-top:26px;border-top:1px solid var(--line);padding-top:14px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+.roadmap-panel{margin-top:4px}.roadmap-head{display:flex;align-items:center;gap:22px}.progress-ring{width:132px;height:132px;flex:none}.progress-ring svg{width:100%;height:100%;display:block}.progress-ring circle{fill:none;stroke-width:9}.progress-ring .ring-track{stroke:#26364d}.progress-ring .ring-value{stroke:var(--green);stroke-linecap:round;stroke-dasharray:301.59;stroke-dashoffset:301.59;transition:stroke-dashoffset .5s ease}.progress-ring text{fill:var(--text);font-size:24px;font-weight:800;text-anchor:middle;dominant-baseline:middle}.roadmap-summary{flex:1;min-width:0}.roadmap-summary h2{font-size:20px;margin:2px 0 4px}.roadmap-summary p{margin:0;color:var(--muted);font-size:13px}.overall-track,.phase-track{height:9px;border-radius:20px;background:#26364d;overflow:hidden}.overall-track{margin-top:13px}.overall-track span,.phase-track span{height:100%;display:block;border-radius:20px;background:linear-gradient(90deg,#4d8cf0,var(--green));width:0;transition:width .5s ease}.roadmap-meta{color:var(--muted);font-size:11px;margin-top:7px}.roadmap-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:20px}.phase-card{min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:13px}.phase-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.phase-number{font-size:10px;color:var(--blue);font-weight:800;white-space:nowrap}.phase-title{font-size:13px;font-weight:700;line-height:1.5;margin:2px 0 5px}.phase-description{font-size:11px;color:var(--muted);min-height:38px;line-height:1.6}.phase-status{font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:20px;padding:1px 7px;white-space:nowrap}.phase-progress{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;margin:9px 0 6px}.phase-progress strong{font-variant-numeric:tabular-nums}.phase-foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:10px;margin-top:7px}.phase-links{display:flex;gap:9px;flex-wrap:wrap;margin-top:8px;font-size:10px}.roadmap-method{font-size:10px;color:var(--muted);margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
 .skeleton{height:80px;border-radius:12px;background:linear-gradient(90deg,var(--panel2),#203149,var(--panel2));background-size:200% 100%;animation:shimmer 1.4s infinite}@keyframes shimmer{to{background-position:-200% 0}}
-@media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.wrap{padding:20px 13px 38px}header{display:block}.actions{margin-top:14px}.two{grid-template-columns:1fr}.metric{font-size:28px}}
+@media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.roadmap-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.wrap{padding:20px 13px 38px}header{display:block}.actions{margin-top:14px}.two{grid-template-columns:1fr}.metric{font-size:28px}.roadmap-head{align-items:flex-start;gap:14px}.progress-ring{width:96px;height:96px}.roadmap-summary h2{font-size:17px}.roadmap-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -180,6 +255,14 @@ h1{font-size:clamp(25px,4vw,36px);line-height:1.3;margin:5px 0}.subtitle{color:v
 <div class="actions"><a class="btn" href="https://github.com/eblueman/SMS-Center" target="_blank" rel="noopener noreferrer">مخزن GitHub ↗</a><button class="btn" id="refresh" type="button">به‌روزرسانی</button></div>
 </header>
 <div class="statusline"><span class="dot" id="healthDot"></span><span id="statusText" role="status" aria-live="polite">در حال دریافت داده‌ها از GitHub…</span></div>
+<section class="section card roadmap-panel" aria-label="پیشرفت کلی و نقشه‌راه پروژه">
+<div class="roadmap-head">
+<div class="progress-ring" role="img" aria-label="درصد پیشرفت کلی پروژه"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="48"></circle><circle class="ring-value" id="overallArc" cx="60" cy="60" r="48" transform="rotate(-90 60 60)"></circle><text id="progressText" x="60" y="61">—%</text></svg></div>
+<div class="roadmap-summary"><div class="eyebrow">PROJECT ROADMAP</div><h2>پیشرفت کلی پروژه</h2><p id="roadmapSummary">در حال محاسبه از معیارهای پذیرش ثبت‌شده در GitHub…</p><div class="overall-track"><span id="overallBar"></span></div><div class="roadmap-meta" id="roadmapMeta">در حال دریافت وضعیت ۸ مرحله…</div></div>
+</div>
+<div class="roadmap-grid" id="roadmapGrid"><div class="skeleton"></div></div>
+<div class="roadmap-method" id="roadmapMethod">درصد هر مرحله بر اساس چک‌لیست Issueهای مرتبط محاسبه می‌شود؛ PR باز به‌تنهایی به‌معنای تکمیل یا پذیرش قابلیت نیست.</div>
+</section>
 <section class="grid" aria-label="خلاصه پروژه">
 <div class="card"><div class="metric-label">Issueهای باز</div><div class="metric" id="issuesCount">—</div><div class="metric-note">موارد پیگیری و توسعه</div></div>
 <div class="card"><div class="metric-label">Pull Requestهای باز</div><div class="metric" id="prsCount">—</div><div class="metric-note">در انتظار بررسی یا ادغام</div></div>
@@ -208,6 +291,25 @@ function ciState(run) {
  if (run.conclusion === "failure") return {label:"ناموفق",cls:"bad",icon:"×"};
  return {label:run.conclusion || "پایان‌یافته",cls:"warn",icon:"!"};
 }
+function renderRoadmap(roadmap) {
+ const percent = Math.max(0, Math.min(100, Number(roadmap.overallPercent) || 0));
+ const circumference = 301.59;
+ $("overallArc").style.strokeDashoffset = String(circumference * (1 - percent / 100));
+ $("progressText").textContent = percent + "%";
+ $("overallBar").style.width = percent + "%";
+ $("roadmapSummary").textContent = "پیشرفت برآوردی بر پایه چک‌لیست‌های ثبت‌شده و وضعیت ۸ مرحله نقشه‌راه";
+ $("roadmapMeta").textContent = roadmap.completedCriteria + " از " + roadmap.totalCriteria + " معیار چک‌لیستی تکمیل شده · میانگین مساوی مراحل";
+ $("roadmapMethod").textContent = roadmap.method + " PRهای باز فقط نشانه فعالیت‌اند و به‌عنوان قابلیت پذیرفته‌شده شمرده نمی‌شوند.";
+ $("roadmapGrid").innerHTML = roadmap.phases.map(phase => {
+  const p = Math.max(0, Math.min(100, Number(phase.percent) || 0));
+  const issueLinks = (phase.issueLinks || []).slice(0, 2).map(issue => '<a href="' + esc(issue.url) + '" target="_blank" rel="noopener noreferrer">Issue #' + esc(issue.number) + '</a>');
+  const prLinks = (phase.activePullRequests || []).slice(0, 2).map(pr => '<a href="' + esc(pr.url) + '" target="_blank" rel="noopener noreferrer">PR #' + esc(pr.number) + (pr.draft ? ' · Draft' : '') + '</a>');
+  const links = issueLinks.concat(prLinks);
+  const criteria = phase.totalCriteria ? phase.completedCriteria + "/" + phase.totalCriteria + " معیار" : "معیار پذیرش ثبت نشده";
+  return '<article class="phase-card"><div class="phase-top"><span class="phase-number">مرحله ' + esc(phase.id) + '</span><span class="phase-status">' + esc(phase.status) + '</span></div><div class="phase-title">' + esc(phase.title) + '</div><div class="phase-description">' + esc(phase.description) + '</div><div class="phase-progress"><span>' + esc(criteria) + '</span><strong>' + p + '%</strong></div><div class="phase-track" role="progressbar" aria-label="پیشرفت ' + esc(phase.title) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + p + '"><span style="width:' + p + '%"></span></div><div class="phase-foot"><span>' + (phase.activePullRequests || []).length + ' PR باز مرتبط</span><span>' + (phase.totalCriteria ? 'چک‌لیست قابل‌اندازه‌گیری' : 'نیازمند تعریف معیار') + '</span></div>' + (links.length ? '<div class="phase-links">' + links.join('') + '</div>' : '') + '</article>';
+ }).join("");
+}
+
 function itemHTML(item, kind) {
  const label = kind === "issue" ? "Issue" : (item.draft ? "Draft PR" : "Pull Request");
  const tags = (item.labels || []).map(x => '<span class="tag">'+esc(x)+'</span>').join("");
@@ -220,6 +322,7 @@ async function load() {
   const response = await fetch("/api/dashboard",{headers:{Accept:"application/json"},cache:"no-store"});
   if (!response.ok) throw new Error("HTTP "+response.status);
   const data = await response.json();
+  renderRoadmap(data.roadmap);
   $("issuesCount").textContent = data.summary.openIssues;
   $("prsCount").textContent = data.summary.openPullRequests;
   $("starsCount").textContent = data.repository.stars;
