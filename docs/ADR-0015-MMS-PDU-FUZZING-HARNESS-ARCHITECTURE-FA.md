@@ -147,7 +147,7 @@ This refactor is not approved yet. It changes production model implementation an
 | ART/Jazzer launcher feasibility spike | In Progress | Upstream v0.30.0 manual Android launcher and ART path verified; standard `--coverage_report`/`--coverage_dump` are rejected on Android. Issue #62 must determine whether a supported source-attributed coverage alternative exists; otherwise recommend stopping this route |
 | Host-JVM dependency boundary analysis | Implemented | Actual production parser source compiles and both entry points execute on plain JVM; host runtime test confirms `android.util.SparseArray` and `android.net.Uri` absent. Run `47286698843`, host suite 4/4 passed |
 | Compare options and finalize ADR | Planned | Evidence-based decision and reviewed ADR update |
-| Isolate parser runtime dependencies | In Progress | Dedicated PR #63; initial Map refactor, host runtime closure, 4/4 host tests, and API 26 + API 36 instrumentation (22/22 MMS and 15/15 app tests on each API) passed in run `47454629685`; performance, SCA/license, physical-device validation and broader review remain open |
+| Isolate parser runtime dependencies | In Progress | Dedicated PR #63; initial Map refactor and host runtime closure; host-JVM suite 4/4 passed in run `47286698843`; API 26 + API 36 emulator matrix (22/22 MMS and 15/15 app tests on each API) reverified on documentation head in run `47476473600`; performance, SCA/license, physical-device validation and broader review remain open |
 | Implement chosen harness | Blocked | Architecture decision accepted |
 | Close Issue #56 | Blocked | All acceptance criteria pass |
 
@@ -227,3 +227,16 @@ The API 26 rerun includes the PendingIntent immutability test correction: the te
 The Build/JVM/lint job also passed. The separate full Android instrumentation job remained **skipped** by workflow conditions; this is not counted as a pass. These results establish emulator coverage at the configured minSdk and compileSdk API levels, not physical-device/OEM/carrier validation.
 
 The API 26–36 emulator matrix criterion is now evidenced for the current PR head. Remaining Issue #60 work includes HashMap-versus-SparseArray performance/memory measurement, dependency/SCA/license review, physical-device validation, broader review and the final full-regression acceptance decision. The host-JVM feasibility implementation is not yet a selected fuzz architecture and does not authorize Jazzer integration, a required fuzz gate, merge or release.
+
+
+## Documentation-head verification checkpoint (2026-12-05)
+
+The documentation-only PR #63 head `cd5f492d8a5caede8e815ba1f5f7411ccc0b4d86` completed [GitHub Actions run 47476473600](https://github.com/eblueman/SMS-Center/actions/runs/47476473600) successfully.
+
+The uploaded API-specific XML artifacts were inspected directly:
+- API 26 emulator (Android 8.0): MMS PDU 22 tests, 0 failures/errors/skips; app 15 tests, 0 failures/errors/skips.
+- API 36 emulator: MMS PDU 22 tests, 0 failures/errors/skips; app 15 tests, 0 failures/errors/skips.
+- Build/JVM/lint job: success.
+- Full self-hosted Android instrumentation: skipped by workflow conditions; not counted as passed.
+
+This repeats the green API 26/API 36 emulator evidence on the latest documentation head. It is not physical-device/OEM/carrier validation. The host-JVM 4/4 test evidence remains from the earlier successful implementation run 47286698843; the documentation-only run's build job also completed successfully. Remaining gates are HashMap-versus-SparseArray performance/memory measurement, dependency/SCA/license review, physical-device validation, broader code review and full parser regression parity. No final fuzz architecture is selected; no Jazzer integration, required fuzz gate, merge or release is authorized.
