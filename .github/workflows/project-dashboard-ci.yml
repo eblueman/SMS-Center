@@ -1,0 +1,31 @@
+name: Project Dashboard CI
+
+on:
+  pull_request:
+    paths:
+      - "infra/project-dashboard/**"
+      - ".github/workflows/project-dashboard-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/project-dashboard/**"
+      - ".github/workflows/project-dashboard-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  worker-tests:
+    name: Worker syntax and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Worker module syntax
+        run: node --input-type=module --check < infra/project-dashboard/worker.js
+      - name: Run Worker unit tests
+        working-directory: infra/project-dashboard
+        run: node --test worker.test.mjs
