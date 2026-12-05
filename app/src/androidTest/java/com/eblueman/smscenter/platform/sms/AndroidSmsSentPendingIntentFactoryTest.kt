@@ -2,7 +2,6 @@ package com.eblueman.smscenter.platform.sms
 
 import android.app.PendingIntent
 import android.content.ComponentName
-import android.content.pm.PackageManager
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -33,7 +32,6 @@ class AndroidSmsSentPendingIntentFactoryTest {
         secondOperation.cancel()
     }
 
-
     @Test
     fun cancelIfPresentCancelsExactExistingCallbackWithoutCreatingAnother() {
         val factory = AndroidSmsSentPendingIntentFactory(context)
@@ -61,9 +59,22 @@ class AndroidSmsSentPendingIntentFactoryTest {
         val factory = AndroidSmsSentPendingIntentFactory(context)
         val pendingIntent = factory.create("op-003", 0, 2)
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            // isImmutable() was added after the minSdk. On API 26 verify the exact
+            // flags supplied to the framework; API 31+ additionally verifies the
+            // framework-created PendingIntent itself.
+            val creationFlags = factory.pendingIntentFlags()
+            assertTrue(
+                "Factory must always request FLAG_IMMUTABLE",
+                creationFlags and PendingIntent.FLAG_IMMUTABLE != 0
+            )
+            assertTrue(
+                "Factory must retain one-shot callback semantics",
+                creationFlags and PendingIntent.FLAG_ONE_SHOT != 0
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 assertTrue(pendingIntent.isImmutable)
             }
+
             val receiver = ComponentName(context, SmsSentCallbackReceiver::class.java)
             val info = context.packageManager.getReceiverInfo(receiver, 0)
             assertEquals(false, info.exported)
