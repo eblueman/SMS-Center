@@ -113,7 +113,7 @@ async function getDashboardData(ctx) {
     event: run.event,
   }));
 
-  const latest = runs[0] || null;
+  const latest = runs.find((run) => run.name === "Android CI") || runs[0] || null;
   return {
     repository: {
       name: repo.full_name,
