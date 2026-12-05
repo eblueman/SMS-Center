@@ -146,7 +146,7 @@ async function getDashboardData(ctx) {
   };
 }
 
-const PAGE = String.raw\`<!doctype html>
+const PAGE = String.raw`<!doctype html>
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
