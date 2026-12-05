@@ -45,7 +45,10 @@ test("dashboard API returns normalized public GitHub data", async () => {
     } else if (path.endsWith("/pulls")) {
       payload = [{ number: 8, title: "Public PR", html_url: "https://github.com/eblueman/SMS-Center/pull/8", updated_at: "2026-12-02T00:00:00Z", draft: true, head: { ref: "feature/test" }, state: "open" }];
     } else if (path.endsWith("/actions/runs")) {
-      payload = { workflow_runs: [{ id: 99, name: "Android CI", display_title: "CI check", html_url: "https://github.com/eblueman/SMS-Center/actions/runs/99", status: "completed", conclusion: "success", head_branch: "main", updated_at: "2026-12-03T00:00:00Z", event: "push" }] };
+      payload = { workflow_runs: [
+        { id: 100, name: "Project Dashboard CI", display_title: "Dashboard tests", html_url: "https://github.com/eblueman/SMS-Center/actions/runs/100", status: "completed", conclusion: "success", head_branch: "feat/public-project-dashboard", updated_at: "2026-12-04T00:00:00Z", event: "pull_request" },
+        { id: 99, name: "Android CI", display_title: "Android app tests", html_url: "https://github.com/eblueman/SMS-Center/actions/runs/99", status: "completed", conclusion: "failure", head_branch: "main", updated_at: "2026-12-03T00:00:00Z", event: "push" }
+      ] };
     } else {
       payload = { full_name: "eblueman/SMS-Center", html_url: "https://github.com/eblueman/SMS-Center", description: null, default_branch: "main", stargazers_count: 2, forks_count: 1, updated_at: "2026-12-03T00:00:00Z", pushed_at: "2026-12-03T00:00:00Z" };
     }
@@ -57,7 +60,8 @@ test("dashboard API returns normalized public GitHub data", async () => {
     assert.equal(response.status, 200);
     assert.equal(data.summary.openIssues, 1);
     assert.equal(data.summary.openPullRequests, 1);
-    assert.equal(data.summary.latestCi.conclusion, "success");
+    assert.equal(data.summary.latestCi.name, "Android CI");
+    assert.equal(data.summary.latestCi.conclusion, "failure");
     assert.equal(data.issues[0].number, 7);
     assert.equal(data.pullRequests[0].draft, true);
     assert.equal(calls.length, 4);
