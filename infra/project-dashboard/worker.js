@@ -247,6 +247,6 @@ load();
 setInterval(load,60000);
 </script>
 </body>
-</html>\`;
+</html>`;
 
 export { getDashboardData };
