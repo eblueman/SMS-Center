@@ -19,7 +19,7 @@
 package com.eblueman.smscenter.mms.pdu;
 
 import java.util.HashMap;
-import android.util.SparseArray;
+import java.util.Map;
 
 import java.io.UnsupportedEncodingException;
 
@@ -397,13 +397,13 @@ public class CharacterSets {
             MIMENAME_HZ_GB_2312,
     };
 
-    private static final SparseArray<String> MIBENUM_TO_NAME_MAP;
+    private static final Map<Integer, String> MIBENUM_TO_NAME_MAP;
 
     private static final HashMap<String, Integer> NAME_TO_MIBENUM_MAP;
 
     static {
         // Create the HashMaps.
-        MIBENUM_TO_NAME_MAP = new SparseArray<String>();
+        MIBENUM_TO_NAME_MAP = new HashMap<Integer, String>();
         NAME_TO_MIBENUM_MAP = new HashMap<String, Integer>();
         if (MIBENUM_NUMBERS.length != MIME_NAMES.length) throw new IllegalStateException("Character set table mismatch");
         final int count = MIBENUM_NUMBERS.length - 1;

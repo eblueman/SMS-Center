@@ -33,6 +33,10 @@ adb shell cmd package list packages >/dev/null
 
 ./gradlew --no-daemon :app:connectedDebugAndroidTest :core:mms-pdu:connectedDebugAndroidTest
 
+# Persist the non-gating ART collection benchmark measurements in the CI artifact.
+# The benchmark uses synthetic objects only; capture only its dedicated Logcat tag.
+adb logcat -d -s PduStorageBenchmark:I > artifacts/pdu-storage-benchmark-logcat.txt 2>&1 || true
+
 python3 - <<'PY'
 import glob
 import sys

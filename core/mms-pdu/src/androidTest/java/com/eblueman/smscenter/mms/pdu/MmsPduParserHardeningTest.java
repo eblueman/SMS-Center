@@ -26,6 +26,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import android.content.Context;
+import android.net.Uri;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -36,6 +37,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -173,6 +176,45 @@ public class MmsPduParserHardeningTest {
     }
 
     @Test
+    public void composerSerializesUriBackedPartWithoutChangingData() throws Exception {
+        byte[] expected = ascii("uri-backed-mms-payload");
+        File source = File.createTempFile("mms-uri-part-", ".bin", targetContext().getCacheDir());
+        try {
+            try (FileOutputStream output = new FileOutputStream(source)) {
+                output.write(expected);
+            }
+
+            SendReq input = createSendRequest(1, "uri-backed");
+            PduPart part = input.getBody().getPart(0);
+            part.setData(null);
+            part.setDataUri(Uri.fromFile(source));
+
+            byte[] encoded = new PduComposer(targetContext(), input).make();
+            assertNotNull("Composer must serialize a URI-backed part", encoded);
+            assertTrue("Serialized PDU must contain the exact URI-backed part bytes",
+                    containsBytes(encoded, expected));
+        } finally {
+            //noinspection ResultOfMethodCallIgnored
+            source.delete();
+        }
+    }
+
+    private static boolean containsBytes(byte[] haystack, byte[] needle) {
+        if (needle.length == 0 || haystack.length < needle.length) return false;
+        for (int i = 0; i <= haystack.length - needle.length; i++) {
+            boolean matches = true;
+            for (int j = 0; j < needle.length; j++) {
+                if (haystack[i + j] != needle[j]) {
+                    matches = false;
+                    break;
+                }
+            }
+            if (matches) return true;
+        }
+        return false;
+    }
+
+    @Test
     public void parsesMultipartBodyAndPreservesPartCount() throws Exception {
         SendReq input = createSendRequest(2, "roundtrip");
         byte[] encoded = new PduComposer(targetContext(), input).make();
@@ -262,7 +304,7 @@ public class MmsPduParserHardeningTest {
         byte[] invalidWellKnownType = new byte[] {(byte) 0xFF};
         assertNull(PduParser.parseContentType(
                 new ByteArrayInputStream(invalidWellKnownType),
-                new android.util.SparseArray<>()));
+                new java.util.HashMap<>()));
     }
 
     @Test
@@ -366,7 +408,7 @@ public class MmsPduParserHardeningTest {
 
         assertNull(PduParser.parseContentType(
                 new java.io.ByteArrayInputStream(malformed),
-                new android.util.SparseArray<>()));
+                new java.util.HashMap<>()));
     }
 
     @Test
@@ -419,7 +461,7 @@ public class MmsPduParserHardeningTest {
         try {
             PduParser.parseContentTypeParams(
                     new ByteArrayInputStream(truncated),
-                    new android.util.SparseArray<>(),
+                    new java.util.HashMap<>(),
                     truncated.length);
             fail("Truncated charset text-string must be rejected");
         } catch (IllegalArgumentException expected) {

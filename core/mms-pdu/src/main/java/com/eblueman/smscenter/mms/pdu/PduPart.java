@@ -19,7 +19,8 @@
 package com.eblueman.smscenter.mms.pdu;
 
 import android.net.Uri;
-import android.util.SparseArray;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * The pdu part.
@@ -106,7 +107,7 @@ public class PduPart {
     /**
      * Header of part.
      */
-    private SparseArray<Object> mPartHeader = null;
+    private Map<Integer, Object> mPartHeader = null;
 
     /**
      * Data uri.
@@ -124,7 +125,7 @@ public class PduPart {
      * Empty Constructor.
      */
     public PduPart() {
-        mPartHeader = new SparseArray<Object>();
+        mPartHeader = new HashMap<Integer, Object>();
     }
 
     /**
