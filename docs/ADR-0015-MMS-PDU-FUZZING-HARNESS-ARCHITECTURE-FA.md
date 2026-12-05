@@ -240,3 +240,19 @@ The uploaded API-specific XML artifacts were inspected directly:
 - Full self-hosted Android instrumentation: skipped by workflow conditions; not counted as passed.
 
 This repeats the green API 26/API 36 emulator evidence on the latest documentation head. It is not physical-device/OEM/carrier validation. The host-JVM 4/4 test evidence remains from the earlier successful implementation run 47286698843; the documentation-only run's build job also completed successfully. Remaining gates are HashMap-versus-SparseArray performance/memory measurement, dependency/SCA/license review, physical-device validation, broader code review and full parser regression parity. No final fuzz architecture is selected; no Jazzer integration, required fuzz gate, merge or release is authorized.
+
+
+## Current PR-head verification checkpoint (2026-12-05)
+
+PR #63 head `60280ce90ba806b6a8e4fbef7f2c8ec0341ee73e` passed [GitHub Actions run 47499217262](https://github.com/eblueman/SMS-Center/actions/runs/47499217262).
+
+The uploaded API-specific XML artifacts were inspected directly:
+
+| Runtime | MMS PDU instrumentation | App instrumentation | Result |
+|---|---:|---:|---|
+| Android API 26 (Android 8.0 emulator) | 22 passed, 0 failures/errors/skips | 15 passed, 0 failures/errors/skips | Passed |
+| Android API 36 emulator | 22 passed, 0 failures/errors/skips | 15 passed, 0 failures/errors/skips | Passed |
+
+Build/JVM tests/lint also passed. The separate full self-hosted Android instrumentation job was skipped by workflow conditions and is not counted as passed. This is emulator CI evidence only, not physical-device/OEM/carrier validation.
+
+This confirms the current PR head's configured API 26/API 36 matrix. Remaining Issue #60 gates are unchanged: HashMap-versus-SparseArray performance/memory measurement, dependency/SCA/license review, physical-device validation, broader code review and full parser regression parity. This checkpoint does not close Issue #60, select the final fuzz architecture, authorize Jazzer integration, a required fuzz CI gate, merge or release.
