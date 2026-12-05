@@ -28,9 +28,16 @@ class AndroidSmsSentPendingIntentFactory(
         subscriptionId: Int
     ): PendingIntent {
         val callbackIntent = callbackIntent(operationId, partIndex, subscriptionId)
-        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT
-        return PendingIntent.getBroadcast(context, partIndex, callbackIntent, flags)
+        return PendingIntent.getBroadcast(context, partIndex, callbackIntent, pendingIntentFlags())
     }
+
+    /**
+     * Exposes the exact flags through an internal seam so minSdk instrumentation
+     * can verify the immutable contract even on platform versions without
+     * PendingIntent.isImmutable().
+     */
+    internal fun pendingIntentFlags(): Int =
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT
 
     /**
      * Cancels only an already-existing callback reservation with the exact same
@@ -42,8 +49,7 @@ class AndroidSmsSentPendingIntentFactory(
         subscriptionId: Int
     ) {
         val callbackIntent = callbackIntent(operationId, partIndex, subscriptionId)
-        val flags = PendingIntent.FLAG_IMMUTABLE or
-            PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_NO_CREATE
+        val flags = pendingIntentFlags() or PendingIntent.FLAG_NO_CREATE
         PendingIntent.getBroadcast(context, partIndex, callbackIntent, flags)?.cancel()
     }
 
