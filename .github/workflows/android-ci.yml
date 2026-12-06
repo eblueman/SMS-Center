@@ -340,6 +340,10 @@ jobs:
           print(json.dumps(summary, indent=2))
           PY
 
+      - name: Enforce Issue #66 tooling remediation
+        if: always()
+        run: python3 scripts/supply-chain/validate_tooling_remediation.py
+
       - name: Upload SBOM, lockfiles, and audit reports
         if: always()
         uses: actions/upload-artifact@v7
