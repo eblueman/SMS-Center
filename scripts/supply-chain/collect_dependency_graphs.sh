@@ -32,6 +32,24 @@ for target in "${targets[@]}"; do
   } > "$report" 2>&1
 done
 
+# The SBOM also includes build/plugin classpaths that are not exposed through
+# androidLintTool or KSP configurations. Capture Gradle buildscript dependency
+# trees separately so every OSV finding can be traced to its owning plugin.
+build_environment_projects=("" ":app" ":core:data" ":core:mms-pdu")
+for project in "${build_environment_projects[@]}"; do
+  safe_project="${project#:}"
+  safe_project="${safe_project//:/_}"
+  safe_project="${safe_project:-root}"
+  report="$output_dir/${safe_project}__buildEnvironment.txt"
+  task="${project:+$project:}buildEnvironment"
+
+  printf 'Resolving build environment for %s\n' "${project:-root}"
+  {
+    printf 'Project: %s\nConfiguration: buildEnvironment\n\n' "${project:-root}"
+    ./gradlew --no-daemon --console=plain "$task"
+  } > "$report" 2>&1
+done
+
 # Produce a compact index of all affected coordinates while preserving the
 # complete dependency trees above as the primary evidence.
 grep -n -E \
