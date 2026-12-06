@@ -248,6 +248,9 @@ jobs:
           cp build/reports/cyclonedx/bom.json \
             build/reports/supply-chain/full/sms-center-full.cdx.json
 
+      - name: Capture vulnerable tooling dependency paths
+        run: bash scripts/supply-chain/collect_dependency_graphs.sh build/reports/supply-chain/dependency-attribution
+
       - name: Build separate license inventories
         run: |
           set -euo pipefail
