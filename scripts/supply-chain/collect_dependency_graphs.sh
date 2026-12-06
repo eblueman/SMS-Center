@@ -35,7 +35,7 @@ done
 # Produce a compact index of all affected coordinates while preserving the
 # complete dependency trees above as the primary evidence.
 grep -n -E \
-  'com\\.google\\.guava:guava|org\\.apache\\.commons:commons-lang3|org\\.apache\\.httpcomponents:httpclient|org\\.bouncycastle:(bcpkix-jdk18on|bcprov-jdk18on)|org\\.jdom:jdom2|org\\.bitbucket\\.b_c:jose4j' \
+  'com[.]google[.]guava:guava|org[.]apache[.]commons:commons-lang3|org[.]apache[.]httpcomponents:httpclient|org[.]bouncycastle:(bcpkix-jdk18on|bcprov-jdk18on)|org[.]jdom:jdom2|org[.]bitbucket[.]b_c:jose4j' \
   "$output_dir"/*.txt > "$output_dir/affected-coordinates.txt" || true
 
 printf 'Dependency attribution reports written to %s\n' "$output_dir"
