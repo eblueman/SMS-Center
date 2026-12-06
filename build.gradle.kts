@@ -6,7 +6,8 @@ buildscript {
             val patchedVersion = when ("${requested.group}:${requested.name}") {
                 "com.google.guava:guava" -> "33.7.2-jre"
                 "org.apache.commons:commons-lang3" -> "3.18.0"
-                "org.apache.httpcomponents:httpclient" -> "4.5.13"
+                "org.apache.httpcomponents:httpclient" ->
+                    if (requested.version == "4.5.6") "4.5.14" else null
                 "org.bouncycastle:bcpkix-jdk18on",
                 "org.bouncycastle:bcprov-jdk18on" -> "1.85"
                 "org.jdom:jdom2" -> "2.0.6.1"
@@ -48,7 +49,8 @@ subprojects {
                 val patchedVersion = when ("${requested.group}:${requested.name}") {
                     "com.google.guava:guava" -> "33.7.2-jre"
                     "org.apache.commons:commons-lang3" -> "3.18.0"
-                    "org.apache.httpcomponents:httpclient" -> "4.5.13"
+                    "org.apache.httpcomponents:httpclient" ->
+                    if (requested.version == "4.5.6") "4.5.14" else null
                     "org.bouncycastle:bcpkix-jdk18on",
                     "org.bouncycastle:bcprov-jdk18on" -> "1.85"
                     "org.jdom:jdom2" -> "2.0.6.1"
