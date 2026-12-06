@@ -31,26 +31,27 @@ def license_values(component: dict[str, Any]) -> list[str]:
     return sorted(set(values))
 
 
-def components_from_bom(node: Any) -> list[dict[str, Any]]:
+def components_from_bom(bom: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return the metadata root and actual SBOM components, not metadata.tools."""
     found: list[dict[str, Any]] = []
 
-    def visit(value: Any) -> None:
-        if isinstance(value, dict):
-            if isinstance(value.get("type"), str) and (
-                "name" in value or "purl" in value
-            ):
-                found.append(value)
-            for key, child in value.items():
-                if key != "components":
-                    visit(child)
-                elif isinstance(child, list):
-                    for item in child:
-                        visit(item)
-        elif isinstance(value, list):
-            for item in value:
-                visit(item)
+    root = bom.get("metadata", {}).get("component")
+    if isinstance(root, dict):
+        found.append(root)
 
-    visit(node)
+    def visit_component(component: Any) -> None:
+        if not isinstance(component, dict):
+            return
+        if isinstance(component.get("type"), str) and (
+            "name" in component or "purl" in component
+        ):
+            found.append(component)
+        for child in component.get("components") or []:
+            visit_component(child)
+
+    for component in bom.get("components") or []:
+        visit_component(component)
+
     unique: dict[tuple[str, str, str], dict[str, Any]] = {}
     for component in found:
         key = (
