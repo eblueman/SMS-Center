@@ -77,20 +77,46 @@ def main() -> int:
     if missing_refs:
         raise SystemExit(f"Dependency edges reference missing components: {missing_refs[:10]}")
 
-    visited: set[str] = set()
+    incoming_refs = {
+        target for targets in dependency_map.values() for target in targets
+    }
+    secondary_roots = sorted((set(dependency_map) - incoming_refs) - {root_ref})
+    if args.scope == "runtime" and secondary_roots:
+        raise SystemExit(
+            f"Release-runtime SBOM has unexpected secondary graph roots: {secondary_roots[:10]}"
+        )
+
+    graph_roots = [root_ref, *secondary_roots]
+    visited_all_roots: set[str] = set()
+    pending = list(graph_roots)
+    while pending:
+        ref = pending.pop()
+        if ref in visited_all_roots:
+            continue
+        visited_all_roots.add(ref)
+        pending.extend(dependency_map.get(ref, []))
+
+    unreachable_components = sorted(component_refs - visited_all_roots)
+    if unreachable_components:
+        raise SystemExit(
+            "SBOM contains components unreachable from every declared graph root: "
+            f"{unreachable_components[:10]}"
+        )
+
+    visited_from_app_root: set[str] = set()
     pending = [root_ref]
     while pending:
         ref = pending.pop()
-        if ref in visited:
+        if ref in visited_from_app_root:
             continue
-        visited.add(ref)
+        visited_from_app_root.add(ref)
         pending.extend(dependency_map.get(ref, []))
 
-    unreachable_components = sorted(component_refs - visited)
-    if args.scope == "runtime" and unreachable_components:
+    app_unreachable_components = sorted(component_refs - visited_from_app_root)
+    if args.scope == "runtime" and app_unreachable_components:
         raise SystemExit(
             "Release-runtime SBOM contains components outside the app dependency closure: "
-            f"{unreachable_components[:10]}"
+            f"{app_unreachable_components[:10]}"
         )
 
     if args.scope == "runtime":
@@ -124,6 +150,8 @@ def main() -> int:
         "dependency_node_count": len(dependency_nodes),
         "reachable_component_count": len(component_refs & visited),
         "unreachable_component_count": len(unreachable_components),
+        "secondary_graph_roots": secondary_roots,
+        "components_reachable_from_app_root": len(component_refs & visited_from_app_root),
         "graph_integrity": "passed",
     }
     print(json.dumps(report, indent=2))
