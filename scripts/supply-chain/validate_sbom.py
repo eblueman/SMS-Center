@@ -148,10 +148,9 @@ def main() -> int:
         "root_component": root_ref,
         "component_count": len(components),
         "dependency_node_count": len(dependency_nodes),
-        "reachable_component_count": len(component_refs & visited),
+        "reachable_component_count": len(component_refs & visited_from_app_root),
         "unreachable_component_count": len(unreachable_components),
         "secondary_graph_roots": secondary_roots,
-        "components_reachable_from_app_root": len(component_refs & visited_from_app_root),
         "graph_integrity": "passed",
     }
     print(json.dumps(report, indent=2))
