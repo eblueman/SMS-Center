@@ -1,0 +1,117 @@
+name: Supply Chain Audit
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supply-chain-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sbom-and-license-inventory:
+    name: Generate SBOM, lock state, and license inventory
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Generate dependency locks and CycloneDX SBOM
+        run: ./gradlew --no-daemon --write-locks cyclonedxBom
+
+      - name: Build license inventory
+        run: |
+          python3 scripts/supply-chain/summarize_sbom_licenses.py \
+            --bom build/reports/cyclonedx/bom.json \
+            --output build/reports/supply-chain/license-inventory.json
+
+      - name: Prepare scanner inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p supply-chain-output/locks
+          cp build/reports/cyclonedx/bom.json supply-chain-output/sms-center.cdx.json
+          while IFS= read -r -d '' lockfile; do
+            relative="${lockfile#./}"
+            mkdir -p "supply-chain-output/locks/$(dirname "$relative")"
+            cp "$lockfile" "supply-chain-output/locks/$relative"
+          done < <(find . -type f -name gradle.lockfile \
+            -not -path './.git/*' -not -path '*/build/*' -print0)
+
+      - name: Run OSV-Scanner (report-only)
+        id: osv
+        uses: google/osv-scanner-action/osv-scanner-action@0e457b42d0120153c352875e9b758b1e5c58c7e5
+        with:
+          scan-args: |
+            --recursive
+            --format=json
+            --output-file=supply-chain-output/osv-results.json
+            ./supply-chain-output
+        continue-on-error: true
+
+      - name: Validate scan completion and summarize findings
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s supply-chain-output/osv-results.json || {
+            echo "::error::OSV-Scanner did not produce a result file; this is a scan failure, not a clean scan."
+            exit 1
+          }
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("supply-chain-output/osv-results.json")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          if not isinstance(data.get("results"), list):
+              raise SystemExit("OSV-Scanner JSON has no results array")
+          packages = 0
+          vulnerabilities = 0
+          for result in data["results"]:
+              for package in result.get("packages", []):
+                  packages += 1
+                  vulnerabilities += len(package.get("vulnerabilities", []))
+          summary = {
+              "package_entries": packages,
+              "vulnerability_entries": vulnerabilities,
+              "report_only": True,
+          }
+          Path("supply-chain-output/osv-summary.json").write_text(
+              json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+          )
+          print(json.dumps(summary, indent=2))
+          PY
+
+      - name: Upload SBOM, lockfiles, and audit reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sms-center-supply-chain-audit-${{ github.sha }}
+          path: |
+            build/reports/cyclonedx/**
+            build/reports/supply-chain/**
+            **/gradle.lockfile
+            supply-chain-output/**
+          if-no-files-found: error
+          retention-days: 30
