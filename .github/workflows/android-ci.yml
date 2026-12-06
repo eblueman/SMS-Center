@@ -81,7 +81,7 @@ jobs:
 
   pdu-instrumentation:
     name: Android PDU/MMS instrumentation (API ${{ matrix.api-level }})
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: macos-15-intel
     timeout-minutes: 45
     strategy:
@@ -148,7 +148,7 @@ jobs:
 
   instrumentation:
     name: Full Android instrumentation (hardware-accelerated runner)
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, linux, x64, android-emulator]
     timeout-minutes: 45
     steps:
