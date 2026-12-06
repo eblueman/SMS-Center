@@ -2,6 +2,9 @@ buildscript {
     // The full-project SBOM includes the root plugin classpath. Keep overrides
     // limited to this buildscript classpath; do not alter app runtime resolution.
     configurations.classpath {
+        // Project dependencyLocking does not cover buildscript configurations.
+        // Lock the root script/plugin classpath separately in buildscript-gradle.lockfile.
+        resolutionStrategy.activateDependencyLocking()
         resolutionStrategy.eachDependency {
             val patchedVersion = when ("${requested.group}:${requested.name}") {
                 "com.google.guava:guava" -> "33.7.2-jre"
