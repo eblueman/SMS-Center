@@ -232,68 +232,96 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Generate dependency locks and CycloneDX SBOM
-        run: ./gradlew --no-daemon --write-locks cyclonedxBom
-
-      - name: Build license inventory
+      - name: Generate Release runtime SBOM
         run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --write-locks -PsbomScope=runtime cyclonedxBom
+          mkdir -p build/reports/supply-chain/runtime
+          cp build/reports/cyclonedx/bom.json \
+            build/reports/supply-chain/runtime/sms-center-runtime.cdx.json
+
+      - name: Generate full project and build-environment SBOM
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --write-locks -PsbomScope=full cyclonedxBom
+          mkdir -p build/reports/supply-chain/full
+          cp build/reports/cyclonedx/bom.json \
+            build/reports/supply-chain/full/sms-center-full.cdx.json
+
+      - name: Build separate license inventories
+        run: |
+          set -euo pipefail
           python3 scripts/supply-chain/summarize_sbom_licenses.py \
-            --bom build/reports/cyclonedx/bom.json \
-            --output build/reports/supply-chain/license-inventory.json
+            --bom build/reports/supply-chain/runtime/sms-center-runtime.cdx.json \
+            --output build/reports/supply-chain/runtime/license-inventory.json
+          python3 scripts/supply-chain/summarize_sbom_licenses.py \
+            --bom build/reports/supply-chain/full/sms-center-full.cdx.json \
+            --output build/reports/supply-chain/full/license-inventory.json
 
       - name: Prepare scanner inputs
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p supply-chain-output/locks
-          cp build/reports/cyclonedx/bom.json supply-chain-output/sms-center.cdx.json
+          mkdir -p supply-chain-output/runtime supply-chain-output/full-and-locks/locks
+          cp build/reports/supply-chain/runtime/sms-center-runtime.cdx.json supply-chain-output/runtime/
+          cp build/reports/supply-chain/full/sms-center-full.cdx.json supply-chain-output/full-and-locks/
           while IFS= read -r -d '' lockfile; do
             relative="${lockfile#./}"
-            mkdir -p "supply-chain-output/locks/$(dirname "$relative")"
-            cp "$lockfile" "supply-chain-output/locks/$relative"
+            mkdir -p "supply-chain-output/full-and-locks/locks/$(dirname "$relative")"
+            cp "$lockfile" "supply-chain-output/full-and-locks/locks/$relative"
           done < <(find . -type f -name gradle.lockfile \
             -not -path './.git/*' -not -path '*/build/*' -print0)
 
-      - name: Run OSV-Scanner (report-only)
-        id: osv
+      - name: Scan Release runtime SBOM with OSV (report-only)
+        uses: google/osv-scanner-action/osv-scanner-action@0e457b42d0120153c352875e9b758b1e5c58c7e5
+        with:
+          scan-args: |
+            --format=json
+            --output-file=supply-chain-output/osv-runtime-results.json
+            supply-chain-output/runtime/sms-center-runtime.cdx.json
+        continue-on-error: true
+
+      - name: Scan full SBOM and dependency locks with OSV (report-only)
         uses: google/osv-scanner-action/osv-scanner-action@0e457b42d0120153c352875e9b758b1e5c58c7e5
         with:
           scan-args: |
             --recursive
             --format=json
-            --output-file=supply-chain-output/osv-results.json
-            ./supply-chain-output
+            --output-file=supply-chain-output/osv-full-results.json
+            supply-chain-output/full-and-locks
         continue-on-error: true
 
-      - name: Validate scan completion and summarize findings
+      - name: Validate scans and summarize findings
         if: always()
         shell: bash
         run: |
           set -euo pipefail
-          test -s supply-chain-output/osv-results.json || {
-            echo "::error::OSV-Scanner did not produce a result file; this is a scan failure, not a clean scan."
-            exit 1
-          }
           python3 - <<'PY'
           import json
           from pathlib import Path
 
-          path = Path("supply-chain-output/osv-results.json")
-          data = json.loads(path.read_text(encoding="utf-8"))
-          if not isinstance(data.get("results"), list):
-              raise SystemExit("OSV-Scanner JSON has no results array")
-          packages = 0
-          vulnerabilities = 0
-          for result in data["results"]:
-              for package in result.get("packages", []):
-                  packages += 1
-                  vulnerabilities += len(package.get("vulnerabilities", []))
-          summary = {
-              "package_entries": packages,
-              "vulnerability_entries": vulnerabilities,
-              "report_only": True,
-          }
-          Path("supply-chain-output/osv-summary.json").write_text(
+          output = Path("supply-chain-output")
+          summaries = {}
+          for scope in ("runtime", "full"):
+              path = output / f"osv-{scope}-results.json"
+              if not path.is_file() or path.stat().st_size == 0:
+                  raise SystemExit(f"OSV-Scanner did not produce {scope} results; this is a scan failure, not a clean scan.")
+              data = json.loads(path.read_text(encoding="utf-8"))
+              if not isinstance(data.get("results"), list):
+                  raise SystemExit(f"OSV-Scanner {scope} JSON has no results array")
+              packages = 0
+              vulnerabilities = 0
+              for result in data["results"]:
+                  for package in result.get("packages", []):
+                      packages += 1
+                      vulnerabilities += len(package.get("vulnerabilities", []))
+              summaries[scope] = {
+                  "package_entries": packages,
+                  "vulnerability_entries": vulnerabilities,
+                  "report_only": True,
+              }
+          summary = {"scopes": summaries}
+          (output / "osv-summary.json").write_text(
               json.dumps(summary, indent=2) + "\n", encoding="utf-8"
           )
           print(json.dumps(summary, indent=2))
@@ -306,6 +334,8 @@ jobs:
           name: sms-center-supply-chain-audit-${{ github.sha }}
           path: |
             build/reports/cyclonedx/**
+            **/build/reports/cyclonedx-runtime/**
+            **/build/reports/cyclonedx-full/**
             build/reports/supply-chain/**
             **/gradle.lockfile
             supply-chain-output/**
