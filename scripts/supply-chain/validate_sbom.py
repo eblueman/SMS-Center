@@ -64,7 +64,13 @@ def main() -> int:
     if root_ref not in dependency_map:
         raise SystemExit("SBOM root component has no dependency graph node")
 
-    known_refs = component_refs | set(dependency_map) | {root_ref}
+    orphan_nodes = sorted(set(dependency_map) - component_refs - {root_ref})
+    if orphan_nodes:
+        raise SystemExit(
+            f"Dependency graph contains nodes without component records: {orphan_nodes[:10]}"
+        )
+
+    known_refs = component_refs | {root_ref}
     missing_refs = sorted(
         {target for targets in dependency_map.values() for target in targets} - known_refs
     )
