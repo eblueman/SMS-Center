@@ -40,8 +40,8 @@ allprojects {
         includeLicenseText = true
         failOnUnresolvedDependencies = true
 
-        jsonOutput.set(layout.buildDirectory.file("reports/cyclonedx-$sbomScope/bom.json"))
-        xmlOutput.set(layout.buildDirectory.file("reports/cyclonedx-$sbomScope/bom.xml"))
+        jsonOutput.set(project.layout.buildDirectory.file("reports/cyclonedx-$sbomScope/bom.json"))
+        xmlOutput.set(project.layout.buildDirectory.file("reports/cyclonedx-$sbomScope/bom.xml"))
     }
 }
 
