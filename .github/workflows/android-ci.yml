@@ -235,9 +235,9 @@ jobs:
       - name: Generate Release runtime SBOM
         run: |
           set -euo pipefail
-          ./gradlew --no-daemon --write-locks -PsbomScope=runtime cyclonedxBom
+          ./gradlew --no-daemon --write-locks -PsbomScope=runtime :app:cyclonedxDirectBom
           mkdir -p build/reports/supply-chain/runtime
-          cp build/reports/cyclonedx/bom.json \
+          cp app/build/reports/cyclonedx-runtime/bom.json \
             build/reports/supply-chain/runtime/sms-center-runtime.cdx.json
 
       - name: Generate full project and build-environment SBOM
@@ -257,6 +257,16 @@ jobs:
           python3 scripts/supply-chain/summarize_sbom_licenses.py \
             --bom build/reports/supply-chain/full/sms-center-full.cdx.json \
             --output build/reports/supply-chain/full/license-inventory.json
+
+      - name: Validate SBOM graph integrity and scope boundaries
+        run: |
+          set -euo pipefail
+          python3 scripts/supply-chain/validate_sbom.py \
+            --scope runtime \
+            --bom build/reports/supply-chain/runtime/sms-center-runtime.cdx.json
+          python3 scripts/supply-chain/validate_sbom.py \
+            --scope full \
+            --bom build/reports/supply-chain/full/sms-center-full.cdx.json
 
       - name: Prepare scanner inputs
         shell: bash
