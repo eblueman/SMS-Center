@@ -15,7 +15,6 @@ targets=(
   ":core:data|androidLintTool"
   ":app|androidLintTool"
   ":core:mms-pdu|androidLintTool"
-  ":core:domain|androidLintTool"
 )
 
 for target in "${targets[@]}"; do
