@@ -134,28 +134,25 @@ jobs:
             python3 scripts/supply-chain/validate_tooling_remediation.py
 
           rm -rf supply-chain-output
-          rm -f .github/workflows/import-verified-tooling-lockfiles.yml
 
-          git add -A -- \
-            app/gradle.lockfile \
-            core/data/gradle.lockfile \
-            core/domain/gradle.lockfile \
-            core/mms-pdu/gradle.lockfile \
-            core/mms-pdu-host-jvm/gradle.lockfile \
-            gradle.lockfile \
-            buildscript-gradle.lockfile \
-            .github/workflows/import-verified-tooling-lockfiles.yml
+          paths=(
+            "app/gradle.lockfile"
+            "core/data/gradle.lockfile"
+            "core/domain/gradle.lockfile"
+            "core/mms-pdu/gradle.lockfile"
+            "core/mms-pdu-host-jvm/gradle.lockfile"
+            "gradle.lockfile"
+            "buildscript-gradle.lockfile"
+          )
+          helper_workflow=".github/workflows/import-verified-tooling-lockfiles.yml"
+          if [[ -f "$helper_workflow" ]]; then
+            rm -f "$helper_workflow"
+            paths+=("$helper_workflow")
+          fi
 
+          git add -A -- "${paths[@]}"
           git diff --cached --check
-          printf '%s\n' \
-            .github/workflows/import-verified-tooling-lockfiles.yml \
-            app/gradle.lockfile \
-            buildscript-gradle.lockfile \
-            core/data/gradle.lockfile \
-            core/domain/gradle.lockfile \
-            core/mms-pdu/gradle.lockfile \
-            core/mms-pdu-host-jvm/gradle.lockfile \
-            gradle.lockfile | sort > "$RUNNER_TEMP/expected-paths.txt"
+          printf '%s\n' "${paths[@]}" | sort > "$RUNNER_TEMP/expected-paths.txt"
           git diff --cached --name-only | sort > "$RUNNER_TEMP/actual-paths.txt"
           diff -u "$RUNNER_TEMP/expected-paths.txt" "$RUNNER_TEMP/actual-paths.txt"
 
