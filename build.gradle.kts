@@ -1,3 +1,30 @@
+buildscript {
+    // The full-project SBOM includes the root plugin classpath. Keep overrides
+    // limited to this buildscript classpath; do not alter app runtime resolution.
+    configurations.classpath {
+        // Project dependencyLocking does not cover buildscript configurations.
+        // Lock the root script/plugin classpath separately in buildscript-gradle.lockfile.
+        resolutionStrategy.activateDependencyLocking()
+        resolutionStrategy.eachDependency {
+            val patchedVersion = when ("${requested.group}:${requested.name}") {
+                "com.google.guava:guava" -> "33.7.2-jre"
+                "org.apache.commons:commons-lang3" -> "3.18.0"
+                "org.apache.httpcomponents:httpclient" ->
+                    if (requested.version == "4.5.6") "4.5.14" else null
+                "org.bouncycastle:bcpkix-jdk18on",
+                "org.bouncycastle:bcprov-jdk18on" -> "1.85"
+                "org.jdom:jdom2" -> "2.0.6.1"
+                "org.bitbucket.b_c:jose4j" -> "0.9.6"
+                else -> null
+            }
+            if (patchedVersion != null) {
+                useVersion(patchedVersion)
+                because("Use patched versions for build-tool advisories tracked in Issue #66")
+            }
+        }
+    }
+}
+
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
@@ -6,6 +33,40 @@ plugins {
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.androidx.room) apply false
     id("org.cyclonedx.bom") version "3.6.1"
+}
+
+// Apply patched versions only to the configurations proven to contain the
+// vulnerable tool dependencies. Runtime and ordinary application classpaths
+// are intentionally excluded.
+subprojects {
+    configurations.configureEach {
+        if (name in setOf(
+                "androidLintTool",
+                "kspDebugKotlinProcessorClasspath",
+                "kspReleaseKotlinProcessorClasspath",
+                "_agp_internal_debug_kspClasspath",
+                "_agp_internal_release_kspClasspath"
+            )
+        ) {
+            resolutionStrategy.eachDependency {
+                val patchedVersion = when ("${requested.group}:${requested.name}") {
+                    "com.google.guava:guava" -> "33.7.2-jre"
+                    "org.apache.commons:commons-lang3" -> "3.18.0"
+                    "org.apache.httpcomponents:httpclient" ->
+                    if (requested.version == "4.5.6") "4.5.14" else null
+                    "org.bouncycastle:bcpkix-jdk18on",
+                    "org.bouncycastle:bcprov-jdk18on" -> "1.85"
+                    "org.jdom:jdom2" -> "2.0.6.1"
+                    "org.bitbucket.b_c:jose4j" -> "0.9.6"
+                    else -> null
+                }
+                if (patchedVersion != null) {
+                    useVersion(patchedVersion)
+                    because("Use patched versions for build-tool advisories tracked in Issue #66")
+                }
+            }
+        }
+    }
 }
 
 // Keep the published app identity explicit in every project component emitted by CycloneDX.

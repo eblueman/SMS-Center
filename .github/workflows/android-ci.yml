@@ -232,6 +232,9 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
+      - name: Generate root buildscript dependency lock
+        run: ./gradlew --no-daemon --write-locks buildEnvironment
+
       - name: Generate Release runtime SBOM
         run: |
           set -euo pipefail
@@ -282,10 +285,11 @@ jobs:
             relative="${lockfile#./}"
             mkdir -p "supply-chain-output/full-and-locks/locks/$(dirname "$relative")"
             cp "$lockfile" "supply-chain-output/full-and-locks/locks/$relative"
-          done < <(find . -type f -name gradle.lockfile \
+          done < <(find . -type f \( -name gradle.lockfile -o -name buildscript-gradle.lockfile \) \
             -not -path './.git/*' -not -path '*/build/*' -print0)
 
       - name: Scan Release runtime SBOM with OSV (report-only)
+        id: osv_runtime
         uses: google/osv-scanner-action/osv-scanner-action@0e457b42d0120153c352875e9b758b1e5c58c7e5
         with:
           scan-args: |
@@ -295,6 +299,7 @@ jobs:
         continue-on-error: true
 
       - name: Scan full SBOM and dependency locks with OSV (report-only)
+        id: osv_full
         uses: google/osv-scanner-action/osv-scanner-action@0e457b42d0120153c352875e9b758b1e5c58c7e5
         with:
           scan-args: |
@@ -307,15 +312,22 @@ jobs:
       - name: Validate scans and summarize findings
         if: always()
         shell: bash
+        env:
+          OSV_RUNTIME_OUTCOME: ${{ steps.osv_runtime.outcome }}
+          OSV_FULL_OUTCOME: ${{ steps.osv_full.outcome }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import json
+          import os
           from pathlib import Path
 
           output = Path("supply-chain-output")
           summaries = {}
           for scope in ("runtime", "full"):
+              outcome = os.environ.get(f"OSV_{scope.upper()}_OUTCOME")
+              if outcome != "success":
+                  raise SystemExit(f"OSV-Scanner {scope} step did not succeed: {outcome!r}")
               path = output / f"osv-{scope}-results.json"
               if not path.is_file() or path.stat().st_size == 0:
                   raise SystemExit(f"OSV-Scanner did not produce {scope} results; this is a scan failure, not a clean scan.")
@@ -329,7 +341,7 @@ jobs:
                       packages += 1
                       vulnerabilities += len(package.get("vulnerabilities", []))
               summaries[scope] = {
-                  "package_entries": packages,
+                  "vulnerable_package_entries": packages,
                   "vulnerability_entries": vulnerabilities,
                   "report_only": True,
               }
@@ -339,6 +351,13 @@ jobs:
           )
           print(json.dumps(summary, indent=2))
           PY
+
+      - name: Enforce Issue #66 tooling remediation
+        if: always()
+        env:
+          OSV_RUNTIME_OUTCOME: ${{ steps.osv_runtime.outcome }}
+          OSV_FULL_OUTCOME: ${{ steps.osv_full.outcome }}
+        run: python3 scripts/supply-chain/validate_tooling_remediation.py
 
       - name: Upload SBOM, lockfiles, and audit reports
         if: always()
@@ -351,6 +370,7 @@ jobs:
             **/build/reports/cyclonedx-full/**
             build/reports/supply-chain/**
             **/gradle.lockfile
+            **/buildscript-gradle.lockfile
             supply-chain-output/**
           if-no-files-found: error
           retention-days: 30
