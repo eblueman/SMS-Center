@@ -24,12 +24,12 @@ jobs:
       actions: read
       contents: write
     steps:
-      - name: Checkout the exact PR branch commit
+      - name: Checkout the exact PR branch commit without persisting credentials
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
-          persist-credentials: true
+          persist-credentials: false
 
       - name: Verify the artifact provenance and immutable digest
         env:
@@ -46,7 +46,7 @@ jobs:
           readonly ARTIFACT_SHA256="52f6aa776198ba28319a72d4a195a60bb82050d2973beb48e023b46faf293a00"
 
           test "$GITHUB_REF" = "refs/heads/$EXPECTED_BRANCH"
-          git fetch origin "$EXPECTED_BRANCH"
+          git show-ref --verify --quiet "refs/remotes/origin/$EXPECTED_BRANCH"
           test "$(git rev-parse "origin/$EXPECTED_BRANCH")" = "$GITHUB_SHA"
           git merge-base --is-ancestor "$SOURCE_SHA" HEAD
 
@@ -74,7 +74,7 @@ jobs:
           echo "$ARTIFACT_SHA256  $RUNNER_TEMP/tooling-audit.zip" | sha256sum --check
           unzip -tq "$RUNNER_TEMP/tooling-audit.zip"
 
-      - name: Import only the seven hash-pinned lockfiles and validate them
+      - name: Import and validate only the seven hash-pinned lockfiles
         shell: bash
         run: |
           set -euo pipefail
@@ -135,6 +135,10 @@ jobs:
 
           rm -rf supply-chain-output
 
+      - name: Prepare the exact lockfile-only commit
+        shell: bash
+        run: |
+          set -euo pipefail
           paths=(
             "app/gradle.lockfile"
             "core/data/gradle.lockfile"
@@ -159,4 +163,14 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "security(deps): commit verified tooling lockfiles"
-          git push origin "HEAD:refs/heads/$EXPECTED_BRANCH"
+
+      - name: Push only to the fixed PR branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          readonly EXPECTED_BRANCH="security/issue-66-scoped-tooling-remediation"
+          auth_header="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth_header" \
+            push origin "HEAD:refs/heads/$EXPECTED_BRANCH"
