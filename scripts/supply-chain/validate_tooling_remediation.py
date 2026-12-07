@@ -31,6 +31,16 @@ TRACKED_ADVISORIES = {
     "GHSA-3677-xxcr-wjqv",  # jose4j
 }
 
+PATCHED_VERSIONS = {
+    "com.google.guava:guava": "33.7.2-jre",
+    "org.apache.commons:commons-lang3": "3.18.0",
+    "org.apache.httpcomponents:httpclient": "4.5.14",
+    "org.bouncycastle:bcpkix-jdk18on": "1.85",
+    "org.bouncycastle:bcprov-jdk18on": "1.85",
+    "org.jdom:jdom2": "2.0.6.1",
+    "org.bitbucket.b_c:jose4j": "0.9.6",
+}
+
 
 def lock_entries(path: Path) -> list[str]:
     if not path.is_file() or path.stat().st_size == 0:
@@ -44,6 +54,27 @@ def lock_entries(path: Path) -> list[str]:
         and not line.lstrip().startswith("empty=")
         and "=" in line
     ]
+
+
+def validate_patched_versions(lockfiles: tuple[Path, ...]) -> dict[str, str]:
+    observed: dict[str, set[str]] = {coordinate: set() for coordinate in PATCHED_VERSIONS}
+    for path in lockfiles:
+        for entry in lock_entries(path):
+            coordinate = entry.partition("=")[0]
+            module_coordinate, separator, version = coordinate.rpartition(":")
+            if separator and module_coordinate in observed:
+                observed[module_coordinate].add(version)
+
+    for coordinate, expected in PATCHED_VERSIONS.items():
+        versions = observed[coordinate]
+        if not versions:
+            raise SystemExit(f"Patched dependency is absent from generated lockfiles: {coordinate}")
+        if versions != {expected}:
+            raise SystemExit(
+                f"Unexpected locked version for {coordinate}: "
+                f"expected only {expected}, found {', '.join(sorted(versions))}"
+            )
+    return {coordinate: next(iter(versions)) for coordinate, versions in observed.items()}
 
 
 def read_advisories(path: Path, scope: str) -> set[str]:
@@ -92,6 +123,10 @@ def main() -> int:
             "root buildscript/plugin dependencies are not locked"
         )
 
+    patched_versions = validate_patched_versions(
+        tuple(ROOT / relative for relative in MODULE_LOCKFILES) + (BUILDSCRIPT_LOCKFILE,)
+    )
+
     runtime_advisories = read_advisories(OSV_RUNTIME, "runtime")
     full_advisories = read_advisories(OSV_FULL, "full")
 
@@ -109,8 +144,9 @@ def main() -> int:
     print(
         "Issue #66 validation passed: root buildscript lock contains "
         f"{len(buildscript_entries)} entries; five module lockfiles contain "
-        f"{sum(module_counts.values())} entries; root project lock explicitly "
-        "records its empty CycloneDX configuration; both OSV scans succeeded, "
+        f"{sum(module_counts.values())} entries; all seven patched tooling coordinates "
+        f"match expected versions ({', '.join(f'{key}={value}' for key, value in patched_versions.items())}); "
+        "root project lock explicitly records its empty CycloneDX configuration; both OSV scans succeeded, "
         "runtime has no advisories, and all eight tracked advisories are absent "
         "from the full scan."
     )
