@@ -1,0 +1,165 @@
+name: One-shot verified tooling lockfile import
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_import:
+        description: "Confirm importing the seven hash-pinned lockfiles from CI run #273 into PR #70"
+        required: true
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: issue-66-verified-lockfile-import
+  cancel-in-progress: false
+
+jobs:
+  import-verified-lockfiles:
+    if: github.repository == 'eblueman/SMS-Center' && github.ref == 'refs/heads/security/issue-66-scoped-tooling-remediation' && inputs.confirm_import == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout the exact PR branch commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Verify the artifact provenance and immutable digest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          readonly EXPECTED_BRANCH="security/issue-66-scoped-tooling-remediation"
+          readonly SOURCE_SHA="a94b1bcc8c42dd147f137329c22ab978b63bdc24"
+          readonly RUN_ID="47735222945"
+          readonly ARTIFACT_ID="16023960121"
+          readonly ARTIFACT_NAME="sms-center-supply-chain-audit-50816b160a18fcc0dd73337bb83007ecdf264d3c"
+          readonly ARTIFACT_SHA256="52f6aa776198ba28319a72d4a195a60bb82050d2973beb48e023b46faf293a00"
+
+          test "$GITHUB_REF" = "refs/heads/$EXPECTED_BRANCH"
+          git fetch origin "$EXPECTED_BRANCH"
+          test "$(git rev-parse "origin/$EXPECTED_BRANCH")" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$SOURCE_SHA" HEAD
+
+          curl --fail --silent --show-error --location --retry 3 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/eblueman/SMS-Center/actions/runs/$RUN_ID/artifacts?per_page=100" \
+            -o "$RUNNER_TEMP/artifacts.json"
+
+          jq -e \
+            --argjson id "$ARTIFACT_ID" \
+            --arg name "$ARTIFACT_NAME" \
+            --arg digest "sha256:$ARTIFACT_SHA256" \
+            --arg sha "$SOURCE_SHA" \
+            --arg branch "$EXPECTED_BRANCH" \
+            'any(.artifacts[]; .id == $id and .name == $name and .expired == false and .digest == $digest and .workflow_run.head_sha == $sha and .workflow_run.head_branch == $branch)' \
+            "$RUNNER_TEMP/artifacts.json" >/dev/null
+
+          curl --fail --silent --show-error --location --retry 3 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/eblueman/SMS-Center/actions/artifacts/$ARTIFACT_ID/zip" \
+            -o "$RUNNER_TEMP/tooling-audit.zip"
+
+          echo "$ARTIFACT_SHA256  $RUNNER_TEMP/tooling-audit.zip" | sha256sum --check
+          unzip -tq "$RUNNER_TEMP/tooling-audit.zip"
+
+      - name: Import only the seven hash-pinned lockfiles and validate them
+        shell: bash
+        run: |
+          set -euo pipefail
+          readonly ZIP="$RUNNER_TEMP/tooling-audit.zip"
+
+          files=(
+            "app/gradle.lockfile"
+            "core/data/gradle.lockfile"
+            "core/domain/gradle.lockfile"
+            "core/mms-pdu/gradle.lockfile"
+            "core/mms-pdu-host-jvm/gradle.lockfile"
+            "gradle.lockfile"
+            "buildscript-gradle.lockfile"
+          )
+
+          for file in "${files[@]}"; do
+            if [[ -e "$file" ]]; then
+              echo "Refusing to overwrite an existing lockfile: $file" >&2
+              exit 1
+            fi
+          done
+          if [[ -e supply-chain-output ]]; then
+            echo "Refusing to overwrite existing supply-chain-output data" >&2
+            exit 1
+          fi
+
+          mkdir -p app core/data core/domain core/mms-pdu core/mms-pdu-host-jvm
+          while IFS= read -r file; do
+            unzip -p "$ZIP" "$file" > "$file"
+            test -s "$file"
+          done <<'FILES'
+          app/gradle.lockfile
+          core/data/gradle.lockfile
+          core/domain/gradle.lockfile
+          core/mms-pdu/gradle.lockfile
+          core/mms-pdu-host-jvm/gradle.lockfile
+          gradle.lockfile
+          buildscript-gradle.lockfile
+          FILES
+
+          cat > "$RUNNER_TEMP/lockfiles.sha256" <<'HASHES'
+          15808e7e08395f34be52ae14f61b0e1364da5619bf643283cc9d8483ae31bfc4  app/gradle.lockfile
+          9eddc4e7f56369a1c7faccccab1dd2fc7c1934b97bbd9ea28d862fc7ba7c8542  core/data/gradle.lockfile
+          9df88a943fd3578a0d0872789727264237ce869f9a0914a35bb3705977a13ddb  core/domain/gradle.lockfile
+          9a93500997d119c38cc80f06c260c77375b4a67a6e980eee16686c3fd7fc6b56  core/mms-pdu/gradle.lockfile
+          e3bbf86087eac8710977595e25617e166698a47c71a9f9147854e7738e1dc7e3  core/mms-pdu-host-jvm/gradle.lockfile
+          02fb9e3bcf140253f6e2a33a8b4e1cfd382c34bc98310169fda93cec8f8ee45c  gradle.lockfile
+          93b95848a39218c02f6388c2a074c7cf4b85fbadba142640c9e4bf03252acac4  buildscript-gradle.lockfile
+          HASHES
+          sha256sum --check "$RUNNER_TEMP/lockfiles.sha256"
+
+          mkdir -p supply-chain-output
+          unzip -p "$ZIP" supply-chain-output/osv-runtime-results.json > supply-chain-output/osv-runtime-results.json
+          unzip -p "$ZIP" supply-chain-output/osv-full-results.json > supply-chain-output/osv-full-results.json
+
+          OSV_RUNTIME_OUTCOME=success OSV_FULL_OUTCOME=success \
+            python3 scripts/supply-chain/validate_tooling_remediation.py
+
+          rm -rf supply-chain-output
+          rm -f .github/workflows/import-verified-tooling-lockfiles.yml
+
+          git add -A -- \
+            app/gradle.lockfile \
+            core/data/gradle.lockfile \
+            core/domain/gradle.lockfile \
+            core/mms-pdu/gradle.lockfile \
+            core/mms-pdu-host-jvm/gradle.lockfile \
+            gradle.lockfile \
+            buildscript-gradle.lockfile \
+            .github/workflows/import-verified-tooling-lockfiles.yml
+
+          git diff --cached --check
+          printf '%s\n' \
+            .github/workflows/import-verified-tooling-lockfiles.yml \
+            app/gradle.lockfile \
+            buildscript-gradle.lockfile \
+            core/data/gradle.lockfile \
+            core/domain/gradle.lockfile \
+            core/mms-pdu/gradle.lockfile \
+            core/mms-pdu-host-jvm/gradle.lockfile \
+            gradle.lockfile | sort > "$RUNNER_TEMP/expected-paths.txt"
+          git diff --cached --name-only | sort > "$RUNNER_TEMP/actual-paths.txt"
+          diff -u "$RUNNER_TEMP/expected-paths.txt" "$RUNNER_TEMP/actual-paths.txt"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "security(deps): commit verified tooling lockfiles"
+          git push origin "HEAD:refs/heads/$EXPECTED_BRANCH"
