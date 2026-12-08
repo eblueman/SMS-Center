@@ -20,7 +20,7 @@
 
 1. Blocklist بر اساس شماره و عبارت، قابلیت پایه و قابل فهمی است؛ برای Beta باید در کنار آن نتیجه قابل توضیح و پوشه/قرنطینه داخلی داشته باشیم.
 2. Allowlist باید بتواند به‌طور پیش‌فرض بر Blocklist غلبه کند؛ این رفتار در مستندات Pulse برای Allowed Messages صریح است.
-3. Regex برای Beta ضروری نیست. Pulse نیز برای عبارت‌های Blocklist از Regex استفاده نمی‌کند و دلیل ایمنی را ذکر می‌کند؛ بنابراین نسخه اول SMS-Center از Regex پشتیبانی نمی‌کند.
+3. Pulse برای Blocklist از Regex استفاده نمی‌کند و دلیل ایمنی را ذکر می‌کند؛ بااین‌حال سند نیازمندی SMS-Center صراحتاً Regex را با اعتبارسنجی و محدودیت زمان اجرا جزو دامنه موتور فیلتر می‌داند. بنابراین Regex از دامنه کامل محصول حذف نمی‌شود؛ فقط در PR اولیه evaluator پیاده‌سازی نشده و باید در مرحله مستقل با موتور linear-time یا زیرمجموعه امن، اعتبارسنجی، سقف اندازه و آزمون الگوهای پرهزینه اضافه شود. استفاده مستقیم از Regex backtracking نامحدود روی receiver/Main Thread مجاز نیست.
 4. گزارش spam و پردازش ابری Google را نباید بدون رضایت کاربر تقلید کرد. موتور این پروژه local-first است و داده پیام/شماره را به بیرون ارسال نمی‌کند.
 5. مسدودسازی، قرنطینه، mute و حذف، عملیات یکسانی نیستند. تصمیم evaluator صرفاً نتیجه قاعده است و هیچ side effect یا ادعای حذف موفق ایجاد نمی‌کند.
 
@@ -51,7 +51,7 @@
 8. ترتیب قطعی قواعد: priority نزولی، سپس rule ID صعودی. شناسه تکراری به‌عنوان پیکربندی نامعتبر رد می‌شود.
 9. effectهای دامنه: ALLOW، BLOCK، QUARANTINE و MARK_ONLY. این مقادیر صرفاً intent هستند؛ مجوز و موفقیت عملیات Android را تضمین نمی‌کنند.
 10. evaluator هیچ داده حساس را در نتیجه بازنمی‌گرداند؛ فقط rule ID، effect و reason code. متن پیام، شماره و keyword منطبق در diagnostics قرار نمی‌گیرد.
-11. Regex، شبکه، ML، ذخیره‌سازی، اعلان، حذف از Telephony Provider و تغییر نقش پیش‌فرض خارج از evaluator هستند.
+11. Regex ایمن، شرط‌های contact/time/SIM و شرط contains-not در زیرمرحله‌های بعدی evaluator اضافه می‌شوند. شبکه و ML خارج از این دامنه‌اند. ذخیره‌سازی، اعلان، حذف از Telephony Provider و تغییر نقش پیش‌فرض side effectهای لایه‌های جدا هستند.
 12. ارزیابی باید خارج از Main Thread انجام شود.
 
 ## ۳. نرمال‌سازی متن و شماره
@@ -80,7 +80,7 @@
 
 ## ۵. آزمون و معیار پذیرش
 
-- تست exact/prefix، contains/exact body، keywords، direction و ALL/ANY.
+- تست exact/prefix، contains/not-contains/exact body، keywords، direction، time، SIM، contact permission و ALL/ANY.\n- تست Regex معتبر/نامعتبر/پرهزینه با تضمین زمان محدود یا موتور linear-time؛ هیچ regex ناامن نباید روی receiver اجرا شود.
 - تست تقدم allowlist حتی در برابر block با priority بالاتر و تست خاموش‌کردن صریح این تقدم.
 - تست ترتیب priority و tie-breaker شناسه.
 - تست enabled، expiry و مرز دقیق زمان انقضا.
@@ -93,4 +93,4 @@
 
 ## ۶. وضعیت تحویل
 
-این ADR و evaluator اولیه فقط لایه pure-domain را پوشش می‌دهند. Rule persistence/version migration، repository، UI ساخت/ویرایش، پوشه قرنطینه، اتصال به inbound receiver، کنترل اعلان، عملیات مجاز Telephony Provider، benchmark دستگاه و آزمون end-to-end هنوز تکمیل نشده‌اند. تا تکمیل این موارد، Issue #74 و قابلیت Filtering در وضعیت Accepted قرار نمی‌گیرند.
+این ADR و evaluator اولیه فقط زیرمجموعه pure-domain را پوشش می‌دهند. شرط‌های contains-not، Regex ایمن، نام مخاطب با مجوز، زمان، SIM، Rule persistence/version migration، repository، UI ساخت/ویرایش، پوشه قرنطینه، اتصال به inbound receiver، کنترل اعلان، عملیات مجاز Telephony Provider، benchmark دستگاه و آزمون end-to-end هنوز تکمیل نشده‌اند. تا تکمیل این موارد، Issue #74 و قابلیت Filtering در وضعیت Accepted قرار نمی‌گیرند.
