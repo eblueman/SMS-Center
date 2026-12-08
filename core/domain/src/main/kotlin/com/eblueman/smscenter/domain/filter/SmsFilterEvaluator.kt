@@ -128,7 +128,7 @@ sealed interface SmsFilterDecision {
     ) : SmsFilterDecision
 }
 
-private data class NormalizedSmsFilterMessage(
+internal data class NormalizedSmsFilterMessage(
     val senderAddress: String?,
     val body: String,
     val direction: SmsDirection
