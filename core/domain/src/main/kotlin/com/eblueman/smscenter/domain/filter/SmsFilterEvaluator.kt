@@ -3,22 +3,11 @@ package com.eblueman.smscenter.domain.filter
 import java.text.Normalizer
 import java.util.Locale
 
-enum class SmsDirection {
-    INBOUND,
-    OUTBOUND
-}
+enum class SmsDirection { INBOUND, OUTBOUND }
 
-enum class SmsFilterEffect {
-    ALLOW,
-    BLOCK,
-    QUARANTINE,
-    MARK_ONLY
-}
+enum class SmsFilterEffect { ALLOW, BLOCK, QUARANTINE, MARK_ONLY }
 
-enum class RuleMatchMode {
-    ALL,
-    ANY
-}
+enum class RuleMatchMode { ALL, ANY }
 
 enum class FilterReasonCode {
     ALLOWLIST_MATCH,
@@ -29,8 +18,6 @@ enum class FilterReasonCode {
     KEYWORD_MATCH,
     DIRECTION_MATCH,
     RULE_ALL_CONDITIONS_MATCHED,
-    RULE_MATCHED,
-    NO_RULE_MATCHED,
     INVALID_EVALUATION_TIME,
     TOO_MANY_RULES,
     DUPLICATE_RULE_ID
@@ -61,7 +48,7 @@ sealed interface SmsFilterCondition {
         }
     }
 
-    data class KeywordAny(val keywords: List<String>) : SmsFilterCondition {
+    class KeywordAny(keywords: List<String>) : SmsFilterCondition {
         private val keywordSnapshot = keywords.toList()
 
         val values: List<String>
@@ -96,22 +83,22 @@ class SmsFilterRule(
         require(expiresAtEpochMillis == null || expiresAtEpochMillis >= 0L)
     }
 
-    internal fun matches(message: SmsFilterMessage): FilterReasonCode? {
-        val matches = conditionSnapshot.mapNotNull { condition ->
-            matchCondition(condition, message)?.let { condition to it }
+    internal fun matches(message: NormalizedSmsFilterMessage): FilterReasonCode? {
+        val matchedReasons = conditionSnapshot.mapNotNull { condition ->
+            matchCondition(condition, message)
         }
 
         return when (matchMode) {
             RuleMatchMode.ALL -> {
-                if (matches.size != conditionSnapshot.size) {
+                if (matchedReasons.size != conditionSnapshot.size) {
                     null
                 } else if (conditionSnapshot.size == 1) {
-                    matches.first().second
+                    matchedReasons.first()
                 } else {
                     FilterReasonCode.RULE_ALL_CONDITIONS_MATCHED
                 }
             }
-            RuleMatchMode.ANY -> matches.firstOrNull()?.second
+            RuleMatchMode.ANY -> matchedReasons.firstOrNull()
         }
     }
 }
@@ -141,12 +128,19 @@ sealed interface SmsFilterDecision {
     ) : SmsFilterDecision
 }
 
+private data class NormalizedSmsFilterMessage(
+    val senderAddress: String?,
+    val body: String,
+    val direction: SmsDirection
+)
+
 /**
  * Deterministic, platform-independent SMS rule evaluator.
  *
  * The evaluator never performs storage, notification, blocking, or deletion.
  * Callers must map the decision to platform operations separately and report
- * actual outcomes only after those operations have been verified.
+ * actual outcomes only after those operations have been verified. Evaluation
+ * must run away from Android's main thread.
  */
 object SmsFilterEvaluator {
     /**
@@ -164,9 +158,7 @@ object SmsFilterEvaluator {
         allowlistOverridesRules: Boolean = true
     ): SmsFilterDecision {
         if (nowEpochMillis < 0L) {
-            return SmsFilterDecision.InvalidConfiguration(
-                FilterReasonCode.INVALID_EVALUATION_TIME
-            )
+            return SmsFilterDecision.InvalidConfiguration(FilterReasonCode.INVALID_EVALUATION_TIME)
         }
         if (rules.size > MAX_RULES) {
             return SmsFilterDecision.InvalidConfiguration(FilterReasonCode.TOO_MANY_RULES)
@@ -175,16 +167,21 @@ object SmsFilterEvaluator {
             return SmsFilterDecision.InvalidConfiguration(FilterReasonCode.DUPLICATE_RULE_ID)
         }
 
+        val normalizedMessage = NormalizedSmsFilterMessage(
+            senderAddress = message.senderAddress?.let(::normalizeSender),
+            body = normalizeText(message.body),
+            direction = message.direction
+        )
         val activeRules = rules.asSequence()
             .filter { it.enabled }
             .filter { it.expiresAtEpochMillis == null || it.expiresAtEpochMillis > nowEpochMillis }
             .toList()
 
-        val ordered = if (allowlistOverridesRules) {
-            val allowRules = activeRules
-                .filter { it.effect == SmsFilterEffect.ALLOW }
-                .sortedWith(ruleOrder)
-            val allowMatch = firstMatch(allowRules, message)
+        if (allowlistOverridesRules) {
+            val allowMatch = firstMatch(
+                activeRules.filter { it.effect == SmsFilterEffect.ALLOW }.sortedWith(ruleOrder),
+                normalizedMessage
+            )
             if (allowMatch != null) {
                 return SmsFilterDecision.Matched(
                     ruleId = allowMatch.first.id,
@@ -192,12 +189,16 @@ object SmsFilterEvaluator {
                     reasonCode = FilterReasonCode.ALLOWLIST_MATCH
                 )
             }
-            activeRules.filter { it.effect != SmsFilterEffect.ALLOW }.sortedWith(ruleOrder)
-        } else {
-            activeRules.sortedWith(ruleOrder)
         }
 
-        val match = firstMatch(ordered, message) ?: return SmsFilterDecision.NoMatch
+        val candidates = if (allowlistOverridesRules) {
+            activeRules.filter { it.effect != SmsFilterEffect.ALLOW }
+        } else {
+            activeRules
+        }
+        val match = firstMatch(candidates.sortedWith(ruleOrder), normalizedMessage)
+            ?: return SmsFilterDecision.NoMatch
+
         return SmsFilterDecision.Matched(
             ruleId = match.first.id,
             effect = match.first.effect,
@@ -207,7 +208,7 @@ object SmsFilterEvaluator {
 
     private fun firstMatch(
         rules: List<SmsFilterRule>,
-        message: SmsFilterMessage
+        message: NormalizedSmsFilterMessage
     ): Pair<SmsFilterRule, FilterReasonCode>? {
         for (rule in rules) {
             val reason = rule.matches(message) ?: continue
@@ -222,33 +223,30 @@ object SmsFilterEvaluator {
 
 private fun matchCondition(
     condition: SmsFilterCondition,
-    message: SmsFilterMessage
+    message: NormalizedSmsFilterMessage
 ): FilterReasonCode? = when (condition) {
     is SmsFilterCondition.SenderExact -> {
-        val sender = message.senderAddress ?: return null
-        if (normalizeSender(sender) == normalizeSender(condition.address)) {
+        if (message.senderAddress == normalizeSender(condition.address)) {
             FilterReasonCode.SENDER_EXACT_MATCH
         } else null
     }
     is SmsFilterCondition.SenderPrefix -> {
-        val sender = message.senderAddress ?: return null
-        if (normalizeSender(sender).startsWith(normalizeSender(condition.prefix))) {
+        if (message.senderAddress?.startsWith(normalizeSender(condition.prefix)) == true) {
             FilterReasonCode.SENDER_PREFIX_MATCH
         } else null
     }
     is SmsFilterCondition.BodyContains -> {
-        if (normalizeText(message.body).contains(normalizeText(condition.phrase))) {
+        if (message.body.contains(normalizeText(condition.phrase))) {
             FilterReasonCode.BODY_CONTAINS_MATCH
         } else null
     }
     is SmsFilterCondition.BodyExact -> {
-        if (normalizeText(message.body) == normalizeText(condition.text)) {
+        if (message.body == normalizeText(condition.text)) {
             FilterReasonCode.BODY_EXACT_MATCH
         } else null
     }
     is SmsFilterCondition.KeywordAny -> {
-        val body = normalizeText(message.body)
-        if (condition.values.any { body.contains(normalizeText(it)) }) {
+        if (condition.values.any { message.body.contains(normalizeText(it)) }) {
             FilterReasonCode.KEYWORD_MATCH
         } else null
     }
@@ -265,8 +263,7 @@ private fun normalizeText(value: String): String {
         .replace('\u064A', '\u06CC')
         .replace('\u0643', '\u06A9')
         .replace(ARABIC_DIACRITICS, "")
-        .replace('\u0640', '\u0000')
-        .filter { it != '\u0000' }
+        .replace("\u0640", "")
         .map { char ->
             val digit = Character.digit(char, 10)
             if (digit in 0..9) ('0'.code + digit).toChar() else char
@@ -278,12 +275,12 @@ private fun normalizeText(value: String): String {
 private fun normalizeSender(value: String): String = normalizeText(value)
     .filterNot { it.isWhitespace() || it == '-' || it == '(' || it == ')' || it == '.' }
 
-private const val MAX_RULES = 512
+private const val MAX_RULES = 256
 private const val MAX_RULE_ID_LENGTH = 128
-private const val MAX_CONDITIONS_PER_RULE = 16
-private const val MAX_KEYWORDS = 32
+private const val MAX_CONDITIONS_PER_RULE = 8
+private const val MAX_KEYWORDS = 16
 private const val MAX_SENDER_LENGTH = 128
-private const val MAX_CONDITION_TEXT_LENGTH = 512
+private const val MAX_CONDITION_TEXT_LENGTH = 256
 private const val MAX_EXACT_BODY_LENGTH = 4_096
 private const val MAX_MESSAGE_LENGTH = 65_536
 private val WHITESPACE = Regex("\\s+")
