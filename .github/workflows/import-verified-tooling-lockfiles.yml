@@ -186,45 +186,27 @@ jobs:
       actions: read
       contents: write
     steps:
-      - name: Retrieve the verified payload and push the exact lockfile-only commit
+      - name: Download the same-run verified payload without a write credential
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: verified-seven-lockfiles
+          path: ${{ runner.temp }}/verified-payload
+
+      - name: Validate payload and prepare the exact lockfile-only commit
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EXPECTED_PAYLOAD_SHA256: ${{ needs.verify-and-prepare.outputs.payload_sha256 }}
         shell: bash
         run: |
           set -euo pipefail
           readonly EXPECTED_BRANCH="security/issue-66-scoped-tooling-remediation"
           readonly SOURCE_SHA="a94b1bcc8c42dd147f137329c22ab978b63bdc24"
-          readonly RUN_ID="$GITHUB_RUN_ID"
+          readonly PAYLOAD="$RUNNER_TEMP/verified-payload/verified-lockfiles.tar.gz"
 
           test "$GITHUB_REF" = "refs/heads/$EXPECTED_BRANCH"
           test -n "$EXPECTED_PAYLOAD_SHA256"
-
-          curl --fail --silent --show-error --location --retry 3 \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/eblueman/SMS-Center/actions/runs/$RUN_ID/artifacts?per_page=100" \
-            -o "$RUNNER_TEMP/transfer-artifacts.json"
-
-          artifact_id="$(jq -er \
-            --arg name "verified-seven-lockfiles" \
-            --argjson run_id "$RUN_ID" \
-            'first(.artifacts[] | select(.name == $name and .expired == false and .workflow_run.id == $run_id)) | .id' \
-            "$RUNNER_TEMP/transfer-artifacts.json")"
-
-          curl --fail --silent --show-error --location --retry 3 \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/eblueman/SMS-Center/actions/artifacts/$artifact_id/zip" \
-            -o "$RUNNER_TEMP/transfer-artifact.zip"
-          unzip -tq "$RUNNER_TEMP/transfer-artifact.zip"
-
-          printf '%s\n' "verified-lockfiles.tar.gz" > "$RUNNER_TEMP/expected-outer-paths.txt"
-          unzip -Z1 "$RUNNER_TEMP/transfer-artifact.zip" | sort > "$RUNNER_TEMP/actual-outer-paths.txt"
-          diff -u "$RUNNER_TEMP/expected-outer-paths.txt" "$RUNNER_TEMP/actual-outer-paths.txt"
-          unzip -p "$RUNNER_TEMP/transfer-artifact.zip" verified-lockfiles.tar.gz > "$RUNNER_TEMP/verified-lockfiles.tar.gz"
-          echo "$EXPECTED_PAYLOAD_SHA256  $RUNNER_TEMP/verified-lockfiles.tar.gz" | sha256sum --check
-
+          test -s "$PAYLOAD"
+          echo "$EXPECTED_PAYLOAD_SHA256  $PAYLOAD" | sha256sum --check
+          tar -tzf "$PAYLOAD" | sort > "$RUNNER_TEMP/actual-payload-paths.txt"
           cat > "$RUNNER_TEMP/expected-payload-paths.txt" <<'PATHS'
           app/gradle.lockfile
           buildscript-gradle.lockfile
@@ -234,10 +216,9 @@ jobs:
           core/mms-pdu/gradle.lockfile
           gradle.lockfile
           PATHS
-          tar -tzf "$RUNNER_TEMP/verified-lockfiles.tar.gz" | sort > "$RUNNER_TEMP/actual-payload-paths.txt"
           diff -u "$RUNNER_TEMP/expected-payload-paths.txt" "$RUNNER_TEMP/actual-payload-paths.txt"
 
-          # Fetch the public target branch anonymously; the write token is not used for checkout/fetch.
+          # Fetch the public target branch anonymously; no write credential is available in this step.
           git init "$GITHUB_WORKSPACE"
           git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/eblueman/SMS-Center.git"
           git -C "$GITHUB_WORKSPACE" fetch --no-tags origin \
@@ -260,7 +241,7 @@ jobs:
             fi
           done
 
-          tar -xzf "$RUNNER_TEMP/verified-lockfiles.tar.gz" -C "$GITHUB_WORKSPACE"
+          tar -xzf "$PAYLOAD" -C "$GITHUB_WORKSPACE"
           cat > "$RUNNER_TEMP/lockfiles.sha256" <<'HASHES'
           15808e7e08395f34be52ae14f61b0e1364da5619bf643283cc9d8483ae31bfc4  app/gradle.lockfile
           9eddc4e7f56369a1c7faccccab1dd2fc7c1934b97bbd9ea28d862fc7ba7c8542  core/data/gradle.lockfile
@@ -288,6 +269,13 @@ jobs:
           git -C "$GITHUB_WORKSPACE" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C "$GITHUB_WORKSPACE" commit -m "security(deps): commit verified tooling lockfiles"
 
+      - name: Push the already validated commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          readonly EXPECTED_BRANCH="security/issue-66-scoped-tooling-remediation"
           auth_header="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           git -C "$GITHUB_WORKSPACE" -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth_header" \
             push origin "HEAD:refs/heads/$EXPECTED_BRANCH"
