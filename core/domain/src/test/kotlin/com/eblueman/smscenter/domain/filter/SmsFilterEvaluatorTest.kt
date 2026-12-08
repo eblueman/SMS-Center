@@ -63,7 +63,7 @@ class SmsFilterEvaluatorTest {
         val decision = evaluate(message, rules)
 
         assertEquals("b-rule", (decision as SmsFilterDecision.Matched).ruleId)
-        assertEquals(SmsFilterEffect.BLOCK, decision.effect)
+        assertEquals(SmsFilterEffect.BLOCK, (decision as SmsFilterDecision.Matched).effect)
     }
 
     @Test
@@ -191,7 +191,7 @@ class SmsFilterEvaluatorTest {
 
     @Test
     fun excessiveRuleCountIsRejected() {
-        val rules = List(513) { index ->
+        val rules = List(257) { index ->
             rule("rule-$index", 0, SmsFilterEffect.BLOCK, listOf(SmsFilterCondition.BodyContains("x")))
         }
 
